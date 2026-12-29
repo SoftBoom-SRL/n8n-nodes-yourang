@@ -115,6 +115,8 @@ jobs:
           find package -type l -delete
           rm -rf package/.github/n8n-node-reviewer
           npm install --prefix "$RUNNER_TEMP/claude" --no-audit --no-fund @anthropic-ai/claude-code@2.1.358
+          # npm 12 skips install scripts
+          node "$RUNNER_TEMP/claude/node_modules/@anthropic-ai/claude-code/install.cjs"
           export CLAUDE_BIN="$RUNNER_TEMP/claude/node_modules/.bin/claude"
           node reviewer/.github/n8n-node-reviewer/review.mjs --package package --scan scan/scan.json --diff changes.diff --out out \
             --footer "Commit ${HEAD:0:7} · [run]($RUN_URL) · run it again with \`@claude /review\`"

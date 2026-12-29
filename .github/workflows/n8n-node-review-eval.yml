@@ -34,5 +34,7 @@ jobs:
           N8N_REVIEW_MODEL: ${{ vars.N8N_REVIEW_MODEL }}
         run: |
           npm install --prefix "$RUNNER_TEMP/claude" --no-audit --no-fund @anthropic-ai/claude-code@2.1.358
+          # npm 12 skips install scripts
+          node "$RUNNER_TEMP/claude/node_modules/@anthropic-ai/claude-code/install.cjs"
           export CLAUDE_BIN="$RUNNER_TEMP/claude/node_modules/.bin/claude"
           node .github/n8n-node-reviewer/eval/run.mjs
