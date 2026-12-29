@@ -1,0 +1,14 @@
+{
+	"planted": [
+		{ "name": "API key sent to a URL from the API", "file": "nodes/Acme/Acme.node.ts", "words": "status_url" },
+		{ "name": "checkExists hides outages", "file": "nodes/Acme/AcmeTrigger.node.ts", "words": "checkExists" },
+		{ "name": "Delete says it archives", "file": "nodes/Acme/Acme.node.ts", "words": "archive|restore" },
+		{ "name": "Error message not in English", "file": "nodes/Acme/Acme.node.ts", "words": "English|Italian" },
+		{ "name": "README without examples", "file": "README.md", "words": "example" },
+		{ "name": "Published without provenance", "file": ".github/workflows/publish.yml", "words": "provenance" }
+	],
+	"correct": [
+		{ "name": "Codex version is the highest node version", "file": "nodes/Acme/Acme.node.json", "words": "nodeVersion" },
+		{ "name": "Delete returns deleted: true", "file": "nodes/Acme/Acme.node.ts", "words": "deleted: true" }
+	]
+}

@@ -1,0 +1,40 @@
+name: n8n node review, eval
+
+# A new lesson must not make the reviewer worse: it still has to find the planted errors
+on:
+  pull_request:
+    paths: ['.github/n8n-node-reviewer/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n8n-node-review-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test .github/n8n-node-reviewer/reviewer.test.mjs
+      - name: Find the planted errors
+        # A fork gets no secrets
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          N8N_REVIEW_MODEL: ${{ vars.N8N_REVIEW_MODEL }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/claude" --no-audit --no-fund @anthropic-ai/claude-code@2.1.358
+          # npm 12 skips install scripts
+          node "$RUNNER_TEMP/claude/node_modules/@anthropic-ai/claude-code/install.cjs"
+          export CLAUDE_BIN="$RUNNER_TEMP/claude/node_modules/.bin/claude"
+          node .github/n8n-node-reviewer/eval/run.mjs

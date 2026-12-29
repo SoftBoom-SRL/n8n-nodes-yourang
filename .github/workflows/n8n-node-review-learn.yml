@@ -1,0 +1,74 @@
+name: n8n node review, learn
+
+# "@claude /learn <what n8n wrote>" on an issue or a pull request opens a pull request with the lesson
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  learn:
+    if: github.event.comment.user.type != 'Bot' && contains(github.event.comment.body, '@claude /learn')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      NUMBER: ${{ github.event.issue.number }}
+    steps:
+      - name: Check who asks
+        env:
+          ACTOR: ${{ github.actor }}
+          COMMENT: ${{ github.event.comment.id }}
+        run: |
+          permission=$(gh api "repos/$REPO/collaborators/$ACTOR/permission" --jq .permission)
+          case "$permission" in admin|write) ;; *) echo "::error::$ACTOR cannot add lessons"; exit 1 ;; esac
+          gh api "repos/$REPO/issues/comments/$COMMENT/reactions" -f content=eyes --silent
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Write the lesson
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          N8N_REVIEW_MODEL: ${{ vars.N8N_REVIEW_MODEL }}
+          FEEDBACK: ${{ github.event.comment.body }}
+          SOURCE: ${{ github.event.comment.html_url }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/claude" --no-audit --no-fund @anthropic-ai/claude-code@2.1.358
+          # npm 12 skips install scripts
+          node "$RUNNER_TEMP/claude/node_modules/@anthropic-ai/claude-code/install.cjs"
+          export CLAUDE_BIN="$RUNNER_TEMP/claude/node_modules/.bin/claude"
+          node .github/n8n-node-reviewer/learn.mjs > "$RUNNER_TEMP/learned.md"
+      - name: Open the pull request
+        env:
+          BASE: ${{ github.event.repository.default_branch }}
+          SOURCE: ${{ github.event.comment.html_url }}
+        run: |
+          reply() { gh api "repos/$REPO/issues/$NUMBER/comments" -F body=@- --silent; }
+          if git diff --quiet; then
+            { echo 'No new lesson:'; echo; cat "$RUNNER_TEMP/learned.md"; } | reply
+            exit 0
+          fi
+          branch="n8n-lesson-$GITHUB_RUN_ID"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -qam '📝 Add a lesson to the n8n node reviewer'
+          git push -q origin "$branch"
+          { cat "$RUNNER_TEMP/learned.md"; echo; echo "From $SOURCE"; } > "$RUNNER_TEMP/body.md"
+          # The repository setting "Allow GitHub Actions to create pull requests" may be off
+          url=$(gh api "repos/$REPO/pulls" -f title='📝 Add a lesson to the n8n node reviewer' -f head="$branch" -f base="$BASE" -F body=@"$RUNNER_TEMP/body.md" --jq .html_url) \
+            || url="https://github.com/$REPO/compare/$BASE...$branch?expand=1"
+          { echo "Lesson ready: $url"; echo; cat "$RUNNER_TEMP/learned.md"; } | reply
+      - name: Say that it failed
+        if: failure()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: gh api "repos/$REPO/issues/$NUMBER/comments" -f body="⚠️ The lesson was not saved. [See the run]($RUN_URL)." --silent
