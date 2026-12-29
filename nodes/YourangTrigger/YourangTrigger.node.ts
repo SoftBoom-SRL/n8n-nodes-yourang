@@ -12,7 +12,7 @@ import {
 } from 'n8n-workflow';
 
 /**
- * Available outbound events (V1 contract - see Linear YR-238 / YR-239).
+ * Available outbound events of the yourang API.
  * The platform emits these to the subscription `webhook_url`.
  */
 const EVENT_OPTIONS = [
@@ -70,6 +70,41 @@ const EVENT_OPTIONS = [
 		name: 'Dialer Campaign Completed',
 		value: 'dialer.campaign.completed',
 		description: 'A dialer campaign finished processing all contacts',
+	},
+	{
+		name: 'Call Attempted by Campaign',
+		value: 'dialer.call.attempted',
+		description: 'A campaign tried to call a contact',
+	},
+	{
+		name: 'WhatsApp Message Received',
+		value: 'whatsapp.message.inbound',
+		description: 'A customer wrote on WhatsApp',
+	},
+	{
+		name: 'WhatsApp Message Sent',
+		value: 'whatsapp.message.outbound',
+		description: 'A WhatsApp message was sent, by the agent or a person',
+	},
+	{
+		name: 'WhatsApp Message Status Changed',
+		value: 'whatsapp.message.status',
+		description: 'A sent WhatsApp message was delivered, read or failed',
+	},
+	{
+		name: 'Website Chat Started',
+		value: 'webchat.conversation.started',
+		description: 'A visitor started a website chat',
+	},
+	{
+		name: 'Website Chat Lead Captured',
+		value: 'webchat.lead.captured',
+		description: 'A visitor left their contact details in the website chat',
+	},
+	{
+		name: 'Website Chat Message Received',
+		value: 'webchat.message.received',
+		description: 'A visitor wrote in the website chat',
 	},
 ];
 
@@ -239,20 +274,16 @@ export class YourangTrigger implements INodeType {
 
 				let response: IDataObject;
 				try {
-					response = (await this.helpers.httpRequestWithAuthentication.call(
-						this,
-						'yourangApi',
-						{
-							method: 'POST',
-							url,
-							body,
-						},
-					)) as IDataObject;
+					response = (await this.helpers.httpRequestWithAuthentication.call(this, 'yourangApi', {
+						method: 'POST',
+						url,
+						body,
+					})) as IDataObject;
 				} catch (error) {
 					throw new NodeApiError(this.getNode(), error as JsonObject, {
 						message: 'Failed to create yourang webhook subscription',
 						description:
-							'The platform webhook subscriptions API ({baseUrl}/webhooks) may not be available yet. Turn off "Auto-Register Subscription" to test the node manually.',
+							'Check that the API key can write and that n8n has a public https address: yourang cannot reach a local one.',
 					});
 				}
 
@@ -321,8 +352,12 @@ export class YourangTrigger implements INodeType {
 		const body = this.getBodyData() as IDataObject;
 		const staticData = this.getWorkflowStaticData('node') as SubscriptionStaticData;
 
+		const reject = (error: string): IWebhookResponseData => {
+			this.getResponseObject().status(401).json({ error });
+			return { noWebhookResponse: true };
+		};
 		const ignore = (): IWebhookResponseData => ({
-			webhookResponse: { status: 200, body: { ok: true } } as IDataObject,
+			webhookResponse: { ok: true },
 		});
 
 		// 1. Signature verification (only when a secret is known).
@@ -335,20 +370,13 @@ export class YourangTrigger implements INodeType {
 			// key order/whitespace and never match, so require the raw body.
 			const rawBody: Buffer | undefined = (req as unknown as { rawBody?: Buffer }).rawBody;
 			if (!rawBody || !rawBody.length) {
-				return {
-					webhookResponse: {
-						status: 401,
-						body: { error: 'raw body unavailable for signature verification' },
-					} as IDataObject,
-				};
+				return reject('raw body unavailable for signature verification');
 			}
 			const expected =
 				'sha256=' + createHmac('sha256', staticData.secret).update(rawBody).digest('hex');
 
 			if (!headerSig || !safeEqual(headerSig, expected)) {
-				return {
-					webhookResponse: { status: 401, body: { error: 'invalid signature' } } as IDataObject,
-				};
+				return reject('invalid signature');
 			}
 		}
 

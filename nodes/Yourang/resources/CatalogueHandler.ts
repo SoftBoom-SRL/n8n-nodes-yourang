@@ -1,4 +1,4 @@
-import { IDataObject } from 'n8n-workflow';
+import { IDataObject, NodeOperationError } from 'n8n-workflow';
 import { BaseResourceHandler } from './BaseResourceHandler';
 
 /**
@@ -8,7 +8,7 @@ export class CatalogueHandler extends BaseResourceHandler {
 	/**
 	 * Execute a Catalogue operation
 	 */
-	async execute(operation: string, itemIndex: number): Promise<any> {
+	async execute(operation: string, itemIndex: number): Promise<IDataObject> {
 		switch (operation) {
 			case 'create':
 				return this.create(itemIndex);
@@ -21,14 +21,14 @@ export class CatalogueHandler extends BaseResourceHandler {
 			case 'update':
 				return this.update(itemIndex);
 			default:
-				throw new Error(`Unknown operation: ${operation}`);
+				throw new NodeOperationError(this.context.getNode(), `Unknown operation: ${operation}`);
 		}
 	}
 
 	/**
 	 * Create a new catalogue
 	 */
-	private async create(itemIndex: number): Promise<any> {
+	private async create(itemIndex: number): Promise<IDataObject> {
 		const body = this.buildBody([
 			{ param: 'name', required: true },
 			{ param: 'description' },
@@ -36,22 +36,22 @@ export class CatalogueHandler extends BaseResourceHandler {
 
 		// The json-type field may resolve to a string or, via expressions, to an actual array
 		const initialItemsRaw = this.getParameter<string | object>('initialItems', itemIndex, '[]');
-		let parsed: any = initialItemsRaw;
+		let parsed: unknown = initialItemsRaw;
 		if (typeof initialItemsRaw === 'string') {
 			if (!initialItemsRaw.trim() || initialItemsRaw.trim() === '[]') {
 				parsed = [];
 			} else {
 				try {
 					parsed = JSON.parse(initialItemsRaw);
-				} catch (error) {
-					throw new Error('Initial Items must be a valid JSON array of item objects');
+				} catch {
+					throw new NodeOperationError(this.context.getNode(), 'Initial Items must be a valid JSON array of item objects');
 				}
 			}
 		}
 		if (Array.isArray(parsed) && parsed.length > 0) {
 			body.items = parsed;
 		} else if (parsed && !Array.isArray(parsed)) {
-			throw new Error('Initial Items must be a valid JSON array of item objects');
+			throw new NodeOperationError(this.context.getNode(), 'Initial Items must be a valid JSON array of item objects');
 		}
 
 		return this.httpRequest({
@@ -64,11 +64,11 @@ export class CatalogueHandler extends BaseResourceHandler {
 	/**
 	 * Get a catalogue by ID
 	 */
-	private async get(itemIndex: number): Promise<any> {
+	private async get(itemIndex: number): Promise<IDataObject> {
 		const catalogueId = this.getParameter<string>('catalogueId', itemIndex);
 
 		if (!catalogueId || !catalogueId.trim()) {
-			throw new Error('Catalogue ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Catalogue ID is required');
 		}
 
 		return this.httpRequest({
@@ -80,7 +80,7 @@ export class CatalogueHandler extends BaseResourceHandler {
 	/**
 	 * Get all catalogues with filters and pagination
 	 */
-	private async getAll(itemIndex: number): Promise<any> {
+	private async getAll(itemIndex: number): Promise<IDataObject> {
 		const { returnAll, limit } = this.getPaginationParams(itemIndex);
 		const filters = this.getParameter<IDataObject>('filters', itemIndex, {});
 
@@ -107,11 +107,11 @@ export class CatalogueHandler extends BaseResourceHandler {
 	/**
 	 * Update a catalogue by ID
 	 */
-	private async update(itemIndex: number): Promise<any> {
+	private async update(itemIndex: number): Promise<IDataObject> {
 		const catalogueId = this.getParameter<string>('catalogueId', itemIndex);
 
 		if (!catalogueId || !catalogueId.trim()) {
-			throw new Error('Catalogue ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Catalogue ID is required');
 		}
 
 		const updateFields = this.getParameter<IDataObject>('updateFields', itemIndex, {});
@@ -135,11 +135,11 @@ export class CatalogueHandler extends BaseResourceHandler {
 	/**
 	 * Delete a catalogue by ID
 	 */
-	private async delete(itemIndex: number): Promise<any> {
+	private async delete(itemIndex: number): Promise<IDataObject> {
 		const catalogueId = this.getParameter<string>('catalogueId', itemIndex);
 
 		if (!catalogueId || !catalogueId.trim()) {
-			throw new Error('Catalogue ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Catalogue ID is required');
 		}
 
 		const preserveItems = this.getParameter<boolean>('preserveItems', itemIndex, false);

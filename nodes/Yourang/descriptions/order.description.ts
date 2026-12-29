@@ -136,9 +136,38 @@ export const orderFields: INodeProperties[] = [
 			{
 				displayName: 'Status',
 				name: 'status',
-				type: 'string',
-				default: '',
+				type: 'options',
+				options: [
+					{
+						name: 'Cancelled',
+						value: 'cancelled',
+					},
+					{
+						name: 'Completed',
+						value: 'completed',
+					},
+					{
+						name: 'Confirmed',
+						value: 'confirmed',
+					},
+					{
+						name: 'Pending',
+						value: 'pending',
+					},
+					{
+						name: 'Refused',
+						value: 'refused',
+					},
+				],
+				default: 'pending',
 				description: 'Filter by order status',
+			},
+			{
+				displayName: 'Updated After',
+				name: 'updated_after',
+				type: 'dateTime',
+				default: '',
+				description: 'Only orders changed after this date, new ones included',
 			},
 		],
 	},

@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-yourang",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "n8n community node for yourang.ai - 24/7 AI phone assistant for automated call handling, appointments, customer interactions, and event management",
   "keywords": [
     "n8n-community-node-package",
@@ -14,29 +14,27 @@
     "calendar"
   ],
   "license": "MIT",
-  "homepage": "https://github.com/reddoaksrl/n8n-nodes-yourang#readme",
+  "homepage": "https://github.com/SoftBoom-SRL/n8n-nodes-yourang#readme",
   "bugs": {
-    "url": "https://github.com/reddoaksrl/n8n-nodes-yourang/issues"
+    "url": "https://github.com/SoftBoom-SRL/n8n-nodes-yourang/issues"
   },
   "author": {
-    "name": "Reddak SRL",
+    "name": "Reddoak SRL",
     "email": "matteo.schifano@reddoak.com"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/reddoaksrl/n8n-nodes-yourang.git"
+    "url": "git+https://github.com/SoftBoom-SRL/n8n-nodes-yourang.git"
   },
   "engines": {
     "node": ">=20.15"
   },
-  "main": "index.js",
   "scripts": {
-    "build": "npx rimraf dist && tsc && gulp build:icons",
-    "dev": "tsc --watch",
-    "format": "prettier nodes credentials --write",
-    "lint": "eslint nodes credentials package.json",
-    "lintfix": "eslint nodes credentials package.json --fix",
-    "prepublishOnly": "npm run build && ESLINT_PREPUBLISH=true npm run lint"
+    "build": "n8n-node build",
+    "dev": "n8n-node dev",
+    "lint": "n8n-node lint",
+    "lint:fix": "n8n-node lint --fix",
+    "test": "npm run build && node --test test/*.test.js"
   },
   "files": [
     "dist"
@@ -49,23 +47,18 @@
     "nodes": [
       "dist/nodes/Yourang/Yourang.node.js",
       "dist/nodes/YourangTrigger/YourangTrigger.node.js"
-    ]
+    ],
+    "strict": true
   },
   "peerDependencies": {
     "n8n-workflow": "*"
   },
   "devDependencies": {
-    "@types/node": "^25.0.8",
-    "@typescript-eslint/eslint-plugin": "^8.53.0",
-    "@typescript-eslint/parser": "^8.53.0",
-    "eslint": "^9.39.2",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-n8n-nodes-base": "^1.16.4",
-    "gulp": "^5.0.1",
-    "jsonc-eslint-parser": "^2.4.2",
-    "n8n": "^2.3.4",
-    "prettier": "^3.7.4",
-    "rimraf": "^6.1.2",
-    "typescript": "^5.9.3"
+    "@n8n/node-cli": "1.7.4",
+    "@types/node": "^24.19.5",
+    "eslint": "9.39.4",
+    "n8n-workflow": "3.7.3",
+    "prettier": "3.8.3",
+    "typescript": "5.9.3"
   }
 }

@@ -21,6 +21,8 @@ Follow the [n8n community nodes installation guide](https://docs.n8n.io/integrat
 2. Generate an API key from your dashboard
 3. In n8n, add new **Yourang API** credentials with your API key
 
+Use a read and write key to create, update or send, and for the trigger. A read-only key is enough to read.
+
 The default API base URL is `https://api.yourang.ai/v1`. See the full [API documentation](https://developers.yourang.ai) for details.
 
 ## Operations
@@ -30,7 +32,8 @@ The default API base URL is `https://api.yourang.ai/v1`. See the full [API docum
 | Operation | Description |
 |-----------|-------------|
 | Get Call | Retrieve details of a specific call |
-| Get Many | List calls with filters (type, status, direction, phone, contact) |
+| Get Many | List calls with filters (status, direction, phone, contact, date) |
+| Get Reasons | List the call reasons set up in the organization |
 | Get Transcript | Get the transcript for a specific call |
 | Get Summary | Get AI-generated summary for a call |
 
@@ -38,9 +41,10 @@ The default API base URL is `https://api.yourang.ai/v1`. See the full [API docum
 
 | Operation | Description |
 |-----------|-------------|
-| Create | Add a new contact (name, phone, email, address) |
+| Create | Add a new contact (name, phone, email, address, custom fields) |
 | Get | Retrieve a contact by ID |
 | Get by Phone | Retrieve a contact by phone number |
+| Get History | List the calls, bookings, orders and chats of a contact |
 | Get Many | List contacts with search and sort filters |
 | Update | Update a contact by ID |
 | Update by Phone | Update a contact by phone number |
@@ -51,6 +55,7 @@ The default API base URL is `https://api.yourang.ai/v1`. See the full [API docum
 
 | Operation | Description |
 |-----------|-------------|
+| Create | Create a confirmed event. Availability is not checked |
 | Get | Get details of a specific event |
 | Get by Date | Get events for a specific date |
 | Get Many | Get events grouped by date range |
@@ -64,6 +69,7 @@ The default API base URL is `https://api.yourang.ai/v1`. See the full [API docum
 |-----------|-------------|
 | Get | Get details of a specific AI agent |
 | Get Many | List agents for your organization |
+| Update | Update the prompt, first message, voice, languages or style |
 
 ### Agent Tool
 
@@ -71,7 +77,7 @@ The default API base URL is `https://api.yourang.ai/v1`. See the full [API docum
 |-----------|-------------|
 | Get | Get configuration for a specific agent tool |
 | Get Many | List tools available for a specific agent |
-| Update | Update configuration for an agent tool |
+| Update | Change only the settings you add, for bookings, orders and transfers |
 
 ### Workflow
 
@@ -80,6 +86,7 @@ The default API base URL is `https://api.yourang.ai/v1`. See the full [API docum
 | Get | Get workflow details |
 | Get Many | List workflows |
 | Execute | Execute a workflow |
+| Execute for Contact List | Execute a workflow once for each contact of a list |
 | Get Executions | List workflow executions |
 | Get Execution Details | Get details of a specific execution |
 
@@ -141,6 +148,39 @@ The default API base URL is `https://api.yourang.ai/v1`. See the full [API docum
 | Get | Get the wallet snapshot (balance) |
 | Get Many Transactions | List wallet transactions with type/date filters |
 
+### WhatsApp
+
+Needs a number connected directly to the WhatsApp Business Platform.
+
+| Operation | Description |
+|-----------|-------------|
+| Get Conversations | List conversations |
+| Get Messages | List messages, or only the new ones from a saved cursor |
+| Get Templates | List message templates |
+| Send Template | Send an approved template |
+| Send Text | Reply to a customer who wrote in the last 24 hours |
+
+### Website Chat
+
+| Operation | Description |
+|-----------|-------------|
+| Get | Get a conversation with its messages |
+| Get Many | List conversations |
+
+### Report
+
+| Operation | Description |
+|-----------|-------------|
+| Get | Get what the agents did in a week, a month or any period |
+
+### Dates
+
+Dates without an offset are read in the timezone of the workflow (**Workflow settings > Timezone**).
+
+### Use as an AI tool
+
+The Yourang node can be attached to an n8n AI Agent as a tool.
+
 ## Trigger
 
 The **Yourang Trigger** node starts a workflow when yourang emits an event, replacing the
@@ -160,6 +200,13 @@ typed, signed payload.
 | Order Status Changed | An order changed status (confirmed/completed/cancelled/refused) |
 | Dialer Contact Completed | A campaign contact reached a terminal outcome |
 | Dialer Campaign Completed | A dialer campaign finished processing all contacts |
+| Call Attempted by Campaign | A campaign tried to call a contact |
+| WhatsApp Message Received | A customer wrote on WhatsApp |
+| WhatsApp Message Sent | A WhatsApp message was sent |
+| WhatsApp Message Status Changed | A sent message was delivered, read or failed |
+| Website Chat Started | A visitor started a website chat |
+| Website Chat Lead Captured | A visitor left their contact details |
+| Website Chat Message Received | A visitor wrote in the website chat |
 
 On activation the node registers a subscription on yourang
 (`POST {baseUrl}/webhooks`, e.g. `https://api.yourang.ai/v1/webhooks`) with the workflow's
@@ -179,9 +226,8 @@ deactivation it removes the subscription. Incoming requests are verified against
 }
 ```
 
-> Requires the platform outbound-webhook API. Until it ships, turn off **Auto-Register
-> Subscription** in the node options to test by POSTing the envelope to the webhook URL
-> directly.
+n8n must be reachable at a public `https` address. To test on a local n8n, turn off
+**Auto-Register Subscription** and POST the envelope to the webhook URL.
 
 ## Example Use Cases
 
@@ -194,6 +240,15 @@ deactivation it removes the subscription. Incoming requests are verified against
 
 - **Minimum n8n version**: 1.0.0
 - **Node.js**: >= 20.15
+
+## Development
+
+```bash
+npm ci
+npm run lint
+npm test      # builds first
+npm run dev   # n8n with this node loaded
+```
 
 ## Resources
 
