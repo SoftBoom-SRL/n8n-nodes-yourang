@@ -85,3 +85,8 @@ the wrong one.
 changes what ships raises the version in `package.json` and adds a changelog entry, and the package is
 published from that commit.
 **Source:** https://community.n8n.io/t/creator-portal-n8n-nodes-hibira-review-still-shows-resolved-version-mismatch/325906
+
+## release-commit-stays-reachable
+
+**Check:** The package is published from a commit that stays on GitHub, such as one on the default branch or under a tag that is kept. Do not rewrite that history or delete that tag after the release. n8n's scanner downloads the source at the commit named in the npm provenance and lints it with the published package, so if the commit is gone the check cannot pass.
+**Source:** https://github.com/SoftBoom-SRL/n8n-nodes-yourang/pull/7#issuecomment-8182684286
