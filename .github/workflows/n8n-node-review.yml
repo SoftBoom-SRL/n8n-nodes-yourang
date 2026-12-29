@@ -4,6 +4,8 @@ name: n8n node review
 on:
   pull_request:
     types: [opened, reopened, ready_for_review]
+    # A new lesson changes nothing in the package: the eval checks it
+    paths-ignore: ['.github/n8n-node-reviewer/**']
   issue_comment:
     types: [created]
 
