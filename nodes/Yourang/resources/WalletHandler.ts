@@ -15,7 +15,7 @@ export class WalletHandler extends BaseResourceHandler {
 
 			const { returnAll, limit } = this.getPaginationParams(itemIndex);
 			const qs = this.buildQueryParams({
-				created_after: this.toApiDateTime(createdAfter),
+				created_after: this.toApiDateFilter(createdAfter),
 				transaction_type: transactionType,
 			});
 

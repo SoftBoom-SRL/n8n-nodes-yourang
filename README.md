@@ -176,6 +176,7 @@ Needs a number connected directly to the WhatsApp Business Platform.
 ### Dates
 
 Dates without an offset are read in the timezone of the workflow (**Workflow settings > Timezone**).
+Nodes added before 0.11.0 send the **Created After** filter of orders and wallet transactions as it is.
 
 ### Use as an AI tool
 
@@ -226,15 +227,108 @@ deactivation it removes the subscription. Incoming requests are verified against
 }
 ```
 
+See [Send a message after a call](#send-a-message-after-a-call) for a full payload.
+
 n8n must be reachable at a public `https` address. To test on a local n8n, turn off
 **Auto-Register Subscription** and POST the envelope to the webhook URL.
 
-## Example Use Cases
+## Examples
 
-- **CRM Sync** -- Push call history and contact data to your CRM after each call
-- **Appointment Automation** -- Create, update, and manage events from external calendars
-- **Call Analytics** -- Collect transcripts and AI summaries for reporting dashboards
-- **Agent Configuration** -- Manage AI agent tools and workflows programmatically
+You can import more examples from [`templates/`](https://github.com/SoftBoom-SRL/n8n-nodes-yourang/tree/master/templates).
+
+### Save a new customer
+
+Add a **Yourang** node after a form or a CRM trigger:
+
+| Parameter | Value |
+|-----------|-------|
+| Resource | Contact |
+| Operation | Create |
+| First Name | `John` |
+| Phone Number | `+12025550143` |
+| Email | `john.doe@example.com` |
+
+Output:
+
+```json
+{
+  "ok": true,
+  "data": {
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "first_name": "John",
+    "last_name": null,
+    "email": "john.doe@example.com",
+    "phone_number": "+12025550143",
+    "address": null,
+    "last_call_time": null
+  }
+}
+```
+
+### List the latest completed calls
+
+| Parameter | Value |
+|-----------|-------|
+| Resource | Call History |
+| Operation | Get Many |
+| Limit | `10` |
+| Filters > Call Status | Completed |
+| Filters > Sort | Created At (Descending) |
+
+The node returns one item with the calls in `data`. Add a **Split Out** node on `data` to get one item
+per call. Output, shortened:
+
+```json
+{
+  "ok": true,
+  "data": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "created_at": "2027-01-15T10:33:05Z",
+      "is_outbound": false,
+      "status": "Completed",
+      "from_number": "+12025550143",
+      "to_number": "+12025550199",
+      "duration": 180,
+      "transcript_summary": "John asked to move his appointment to Friday."
+    }
+  ],
+  "meta": { "limit": 10, "offset": 0, "total_items": 50 }
+}
+```
+
+### Send a message after a call
+
+1. Add a **Yourang Trigger** with **Events** set to Call Ended. It returns:
+
+   ```json
+   {
+     "event": "call.ended",
+     "event_id": "7f1f0c1e-5a3b-4a55-9d0c-2b8f6f0f4c11",
+     "occurred_at": "2027-01-15T10:33:05Z",
+     "organization_id": "0b9c2f7e-3d1a-4c55-8e21-6a7d9b1c2e33",
+     "data": {
+       "call_id": "550e8400-e29b-41d4-a716-446655440000",
+       "status": "Completed",
+       "is_outbound": false,
+       "from_number": "+12025550143",
+       "to_number": "+12025550199",
+       "duration": 180,
+       "transcript_ref": "550e8400-e29b-41d4-a716-446655440000"
+     }
+   }
+   ```
+
+2. Add an **If** node, so that only calls you receive go on: `{{ $json.data.is_outbound }}` is false.
+3. Add a **Yourang** node on the true branch:
+
+   | Parameter | Value |
+   |-----------|-------|
+   | Resource | WhatsApp |
+   | Operation | Send Template |
+   | To Phone | `{{ $json.data.from_number }}` |
+   | Template Name | the name of an approved template |
+   | Template Language | `en` |
 
 ## Compatibility
 

@@ -238,15 +238,19 @@ export class YourangTrigger implements INodeType {
 					return true;
 				} catch (error) {
 					// Only a 404 means the subscription is really gone -> forget it so
-					// n8n recreates it. On transient errors (401/429/5xx/network) keep the
-					// stored id+secret, otherwise we'd create a duplicate subscription and
-					// lose the signing secret.
+					// n8n recreates it. On any other error keep the stored id+secret,
+					// otherwise we'd create a duplicate subscription and lose the signing
+					// secret, and tell the user that nobody confirmed it.
 					if (httpErrorStatus(error) === '404') {
 						delete staticData.subscriptionId;
 						delete staticData.secret;
 						return false;
 					}
-					return true;
+					throw new NodeApiError(this.getNode(), error as JsonObject, {
+						message: 'Could not check the yourang webhook subscription',
+						description:
+							'The workflow was not activated. Check that the API key is valid, then try again.',
+					});
 				}
 			},
 

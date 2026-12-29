@@ -163,7 +163,7 @@ export const agentToolFields: INodeProperties[] = [
 			},
 		},
 		default: false,
-		description: 'Whether to allow overlapping reservations',
+		description: 'Whether to allow overlapping reservations. When off, the current setting stays unchanged.',
 	},
 	{
 		displayName: 'Include Guests',
@@ -178,7 +178,7 @@ export const agentToolFields: INodeProperties[] = [
 			},
 		},
 		default: false,
-		description: 'Whether to request number of guests in the reservation',
+		description: 'Whether to request number of guests in the reservation. When off, the current setting stays unchanged.',
 	},
 	{
 		displayName: 'SMS Text',
@@ -397,7 +397,7 @@ export const agentToolFields: INodeProperties[] = [
 			},
 		},
 		default: '[]',
-		description: 'List of enabled department UUIDs (empty list = all departments available)',
+		description: 'List of enabled department UUIDs. An empty list leaves the current departments unchanged.',
 	},
 	// ----------------------------------
 	// Transfer to Phone Fields

@@ -47,7 +47,7 @@ export class OrderHandler extends BaseResourceHandler {
 		const qs = this.buildQueryParams({
 			sort: filters.sort,
 			status: filters.status,
-			created_after: this.toApiDateTime(filters.created_after),
+			created_after: this.toApiDateFilter(filters.created_after),
 			updated_after: this.toApiDateTime(filters.updated_after),
 		});
 
