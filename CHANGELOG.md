@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.1] - 2026-12-29
+
+### Fixed
+- **Trigger**: activation fails with a clear message when yourang cannot confirm the subscription, for
+  example with a wrong API key. Before, the workflow became active without a warning
+- **Order** and **Wallet**: nodes added before 0.11.0 read the Created After filter as they did before
+- **Agent Tool > Update**, old form: the descriptions say which values leave the setting unchanged
+- **Workflow > Get Many**: the Is Enabled description says that off returns the disabled workflows
+
+### Added
+- README: three worked examples
+
 ## [0.11.0] - 2026-12-29
 
 ### Added
@@ -28,7 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Event > Update failed because it used PUT, and always sent a status
 - Agent Tool > Update could not switch off a tool or its SMS, and sent departments as text
-- Call History offered filters the API does not have (call type, In Progress, Cancelled)
+- Call History offered filters the API does not have (call type, In Progress, Cancelled). Call type was
+  ignored and the two statuses never matched a call, so saved workflows return the same calls
 - The trigger answers 401 to a wrong signature
 - The templates did not load the node
 

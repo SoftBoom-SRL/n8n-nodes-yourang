@@ -305,6 +305,15 @@ export abstract class BaseResourceHandler {
 	}
 
 	/**
+	 * Helper: Same as toApiDateTime, for the filters that 0.10.0 already had.
+	 * Version 1 nodes keep sending the date as it is, so that a saved workflow
+	 * returns the same items after an update.
+	 */
+	protected toApiDateFilter(value: IDataObject[string]): IDataObject[string] {
+		return this.context.getNode().typeVersion >= 1.1 ? this.toApiDateTime(value) : value;
+	}
+
+	/**
 	 * Helper: Read a JSON parameter, which may be a string or, through an
 	 * expression, an already parsed value
 	 */

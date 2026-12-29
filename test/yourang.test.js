@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { Yourang } = require('../dist/nodes/Yourang/Yourang.node.js');
+const { YourangTrigger } = require('../dist/nodes/YourangTrigger/YourangTrigger.node.js');
 const { withTimezone } = require('../dist/nodes/Yourang/resources/dateTime.js');
 
 /** Run the node against canned responses and return the requests it made */
@@ -114,4 +115,48 @@ test('a WhatsApp reply to a conversation does not name a sender', async () => {
 	});
 	assert.deepEqual(requests[0].body, { text: 'hi', conversation_id: 'c1' });
 	assert.deepEqual(requests[0].headers, { 'Idempotency-Key': 'k' });
+});
+
+test('a version 1 node sends the old date filters as they are', async () => {
+	const filters = { created_after: '2027-01-20T10:00:00' };
+	for (const [parameters, path] of [
+		[{ resource: 'order', operation: 'getAll', filters }, '/orders'],
+		[{ resource: 'wallet', operation: 'getTransactions', filters }, '/wallet/transactions'],
+	]) {
+		const old = await run(parameters, { typeVersion: 1 });
+		assert.ok(old.requests[0].url.endsWith(path));
+		assert.equal(old.requests[0].qs.created_after, '2027-01-20T10:00:00');
+		const current = await run(parameters);
+		assert.equal(current.requests[0].qs.created_after, '2027-01-20T09:00:00.000Z');
+	}
+});
+
+test('the trigger forgets a subscription only when it is gone', async () => {
+	const check = async (httpCode) => {
+		const staticData = { subscriptionId: 's1', secret: 'x' };
+		const context = {
+			getNodeParameter: (_name, fallback) => fallback,
+			getWorkflowStaticData: () => staticData,
+			getCredentials: async () => ({ baseUrl: 'https://api.test/v1' }),
+			getNode: () => ({ name: 'Yourang Trigger', type: 'yourangTrigger', typeVersion: 1 }),
+			helpers: {
+				httpRequestWithAuthentication: async () => {
+					throw Object.assign(new Error('failed'), { httpCode });
+				},
+			},
+		};
+		const { checkExists } = new YourangTrigger().webhookMethods.default;
+		const result = await checkExists.call(context).catch((error) => error);
+		return { result, staticData };
+	};
+
+	const gone = await check('404');
+	assert.equal(gone.result, false);
+	assert.deepEqual(gone.staticData, {});
+
+	for (const httpCode of ['401', '503']) {
+		const { result, staticData } = await check(httpCode);
+		assert.match(result.message, /Could not check/);
+		assert.deepEqual(staticData, { subscriptionId: 's1', secret: 'x' });
+	}
 });

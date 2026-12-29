@@ -112,7 +112,7 @@ export const workflowFields: INodeProperties[] = [
 				name: 'is_enabled',
 				type: 'boolean',
 				default: true,
-				description: 'Whether to filter by enabled workflows only',
+				description: 'Whether to return only enabled workflows or, when off, only disabled ones. Remove the filter to get both.',
 			},
 			{
 				displayName: 'Sort',
