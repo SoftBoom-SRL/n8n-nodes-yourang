@@ -1,0 +1,155 @@
+name: n8n node review
+
+# Reviews the package as n8n does before it verifies it. See .github/n8n-node-reviewer/README.md
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  start:
+    # A fork gets no secrets, so its review starts with a comment by someone who can write here
+    if: >-
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.type != 'Bot' && contains(github.event.comment.body, '@claude /review'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      head: ${{ steps.pr.outputs.head }}
+      base: ${{ steps.pr.outputs.base }}
+    steps:
+      - id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          COMMENT: ${{ github.event.comment.id }}
+          ACTOR: ${{ github.actor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -n "$COMMENT" ]; then
+            permission=$(gh api "repos/$REPO/collaborators/$ACTOR/permission" --jq .permission)
+            case "$permission" in admin|write) ;; *) echo "::error::$ACTOR cannot start a review"; exit 1 ;; esac
+            gh api "repos/$REPO/issues/comments/$COMMENT/reactions" -f content=eyes --silent
+          fi
+          gh api "repos/$REPO/pulls/$NUMBER" --jq '"number=\(.number)\nhead=\(.head.sha)\nbase=\(.base.sha)"' | tee -a "$GITHUB_OUTPUT"
+          head=$(sed -n 's/^head=//p' "$GITHUB_OUTPUT")
+          gh api "repos/$REPO/statuses/$head" -f state=pending -f context='n8n node review' -f description='Review in progress' -f target_url="$RUN_URL" --silent
+
+  # Runs code from the pull request, so it gets no secrets and no write access
+  scan:
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.start.outputs.head }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run build
+      # Always the newest scanner, because n8n uses it too. It needs n8n-workflow beside it.
+      - name: Run n8n's scanner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/scanner" --ignore-scripts --no-audit --no-fund @n8n/scan-community-package@latest n8n-workflow@latest
+          node "$RUNNER_TEMP/scanner/node_modules/@n8n/scan-community-package/dist/cli.js" . --output "$RUNNER_TEMP/scan.json" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scan
+          path: ${{ runner.temp }}/scan.json
+
+  # Reads the package but never runs it, and cannot write to the repository
+  review:
+    needs: [start, scan]
+    if: ${{ !cancelled() && needs.start.result == 'success' }}
+    # Only here, after the check on who asks: a stranger's comment must not stop a review
+    concurrency:
+      group: n8n-node-review-${{ needs.start.outputs.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # The reviewer: from the pull request when it comes from this repository, else from the default branch
+      - uses: actions/checkout@v4
+        with:
+          path: reviewer
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.start.outputs.head }}
+          path: package
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: scan
+          path: scan
+      - name: Review
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          N8N_REVIEW_MODEL: ${{ vars.N8N_REVIEW_MODEL }}
+          BASE: ${{ needs.start.outputs.base }}
+          HEAD: ${{ needs.start.outputs.head }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          git -C package diff "$BASE...$HEAD" -- . ':!package-lock.json' ':!.github/n8n-node-reviewer' > changes.diff
+          # A link could point outside the package, and the reviewer's own test package has planted errors
+          find package -type l -delete
+          rm -rf package/.github/n8n-node-reviewer
+          npm install --prefix "$RUNNER_TEMP/claude" --no-audit --no-fund @anthropic-ai/claude-code@2.1.358
+          export CLAUDE_BIN="$RUNNER_TEMP/claude/node_modules/.bin/claude"
+          node reviewer/.github/n8n-node-reviewer/review.mjs --package package --scan scan/scan.json --diff changes.diff --out out \
+            --footer "Commit ${HEAD:0:7} · [run]($RUN_URL) · run it again with \`@claude /review\`"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review
+          path: out
+
+  publish:
+    needs: [start, review]
+    if: ${{ !cancelled() && needs.start.result == 'success' && needs.review.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: review
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ needs.start.outputs.number }}
+          HEAD: ${{ needs.start.outputs.head }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -f out/review.md ]; then
+            blocking=$(cat out/blocking)
+            if [ "$blocking" = 0 ]; then state=success; text='Nothing to fix'; else state=failure; text="$blocking to fix"; fi
+          else
+            mkdir -p out
+            echo "⚠️ The n8n node review did not finish. [See the run]($RUN_URL), then comment \`@claude /review\`." > out/review.md
+            state=error; text='The review did not finish'
+          fi
+          gh api "repos/$REPO/issues/$NUMBER/comments" -F body=@out/review.md --silent
+          gh api "repos/$REPO/statuses/$HEAD" -f state="$state" -f context='n8n node review' -f description="$text" -f target_url="$RUN_URL" --silent

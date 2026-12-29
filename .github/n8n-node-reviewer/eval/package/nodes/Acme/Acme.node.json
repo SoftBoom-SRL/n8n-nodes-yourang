@@ -1,0 +1,9 @@
+{
+	"node": "n8n-nodes-acme-invoices.acme",
+	"nodeVersion": "2.0",
+	"codexVersion": "1.0",
+	"categories": ["Finance & Accounting"],
+	"resources": {
+		"primaryDocumentation": [{ "url": "https://github.com/acme/n8n-nodes-acme-invoices#readme" }]
+	}
+}
