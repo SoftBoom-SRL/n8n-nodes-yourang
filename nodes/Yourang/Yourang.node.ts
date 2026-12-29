@@ -3,6 +3,8 @@ import {
 	INodeExecutionData,
 	INodeType,
 	INodeTypeDescription,
+	JsonObject,
+	NodeApiError,
 	NodeConnectionTypes,
 	NodeOperationError,
 } from 'n8n-workflow';
@@ -20,6 +22,9 @@ import { CatalogueItemHandler } from './resources/CatalogueItemHandler';
 import { ContactListHandler } from './resources/ContactListHandler';
 import { OrderHandler } from './resources/OrderHandler';
 import { WalletHandler } from './resources/WalletHandler';
+import { WhatsAppHandler } from './resources/WhatsAppHandler';
+import { WebchatHandler } from './resources/WebchatHandler';
+import { ReportHandler } from './resources/ReportHandler';
 
 /**
  * Get the appropriate handler for a resource
@@ -54,6 +59,12 @@ function getResourceHandler(
 			return new OrderHandler(context, baseUrl);
 		case 'wallet':
 			return new WalletHandler(context, baseUrl);
+		case 'whatsapp':
+			return new WhatsAppHandler(context, baseUrl);
+		case 'webchat':
+			return new WebchatHandler(context, baseUrl);
+		case 'report':
+			return new ReportHandler(context, baseUrl);
 		default:
 			throw new NodeOperationError(context.getNode(), `Unknown resource: ${resource}`);
 	}
@@ -65,7 +76,8 @@ export class Yourang implements INodeType {
 		name: 'yourang',
 		icon: 'file:yourang.svg',
 		group: ['transform'],
-		version: 1,
+		version: [1, 1.1],
+		defaultVersion: 1.1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description:
 			'Interact with yourang.ai - 24/7 AI phone assistant for calls, contacts, and events',
@@ -74,6 +86,7 @@ export class Yourang implements INodeType {
 		},
 		inputs: [NodeConnectionTypes.Main],
 		outputs: [NodeConnectionTypes.Main],
+		usableAsTool: true,
 		credentials: [
 			{
 				name: 'yourangApi',
@@ -138,9 +151,24 @@ export class Yourang implements INodeType {
 						description: 'Retrieve and update customer orders',
 					},
 					{
+						name: 'Report',
+						value: 'report',
+						description: 'Read what the agents did in a period',
+					},
+					{
 						name: 'Wallet',
 						value: 'wallet',
 						description: 'Retrieve wallet balance and transactions',
+					},
+					{
+						name: 'Website Chat',
+						value: 'webchat',
+						description: 'Read the conversations of the website chat',
+					},
+					{
+						name: 'WhatsApp',
+						value: 'whatsapp',
+						description: 'Read WhatsApp conversations and send messages',
 					},
 					{
 						name: 'Workflow',
@@ -187,15 +215,19 @@ export class Yourang implements INodeType {
 			} catch (error) {
 				if (this.continueOnFail()) {
 					const executionErrorData = this.helpers.constructExecutionMetaData(
-						[{ json: { error: error.message } }],
+						// The description carries the reason given by the API
+						[{ json: { error: error.message, description: error.description ?? undefined } }],
 						{ itemData: { item: i } },
 					);
 					returnData.push(...executionErrorData);
 					continue;
 				}
-				throw new NodeOperationError(this.getNode(), error as Error, {
-					itemIndex: i,
-				});
+				if (error instanceof NodeApiError) {
+					// n8n keeps an API error as it is, so its status and reason stay visible
+					error.context.itemIndex = i;
+					throw new NodeApiError(this.getNode(), error as unknown as JsonObject);
+				}
+				throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
 			}
 		}
 

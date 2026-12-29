@@ -1,8 +1,8 @@
-import { IDataObject } from 'n8n-workflow';
+import { IDataObject, NodeOperationError } from 'n8n-workflow';
 import { BaseResourceHandler } from './BaseResourceHandler';
 
 export class WalletHandler extends BaseResourceHandler {
-	async execute(operation: string, itemIndex: number): Promise<any> {
+	async execute(operation: string, itemIndex: number): Promise<IDataObject> {
 		if (operation === 'get') {
 			return await this.httpRequest({
 				method: 'GET',
@@ -15,7 +15,7 @@ export class WalletHandler extends BaseResourceHandler {
 
 			const { returnAll, limit } = this.getPaginationParams(itemIndex);
 			const qs = this.buildQueryParams({
-				created_after: createdAfter,
+				created_after: this.toApiDateTime(createdAfter),
 				transaction_type: transactionType,
 			});
 
@@ -30,6 +30,6 @@ export class WalletHandler extends BaseResourceHandler {
 			});
 		}
 
-		throw new Error(`Unknown operation: ${operation}`);
+		throw new NodeOperationError(this.context.getNode(), `Unknown operation: ${operation}`);
 	}
 }

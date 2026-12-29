@@ -1,4 +1,4 @@
-import { IDataObject } from 'n8n-workflow';
+import { IDataObject, NodeOperationError } from 'n8n-workflow';
 import { BaseResourceHandler } from './BaseResourceHandler';
 
 /**
@@ -8,7 +8,7 @@ export class ContactHandler extends BaseResourceHandler {
 	/**
 	 * Execute a Contact operation
 	 */
-	async execute(operation: string, itemIndex: number): Promise<any> {
+	async execute(operation: string, itemIndex: number): Promise<IDataObject> {
 		switch (operation) {
 			case 'create':
 				return this.create(itemIndex);
@@ -20,6 +20,8 @@ export class ContactHandler extends BaseResourceHandler {
 				return this.delete(itemIndex);
 			case 'getAll':
 				return this.getAll(itemIndex);
+			case 'getHistory':
+				return this.getHistory(itemIndex);
 			case 'getByPhone':
 				return this.getByPhone(itemIndex);
 			case 'updateByPhone':
@@ -27,14 +29,14 @@ export class ContactHandler extends BaseResourceHandler {
 			case 'deleteByPhone':
 				return this.deleteByPhone(itemIndex);
 			default:
-				throw new Error(`Unknown operation: ${operation}`);
+				throw new NodeOperationError(this.context.getNode(), `Unknown operation: ${operation}`);
 		}
 	}
 
 	/**
 	 * Create a new contact
 	 */
-	private async create(itemIndex: number): Promise<any> {
+	private async create(itemIndex: number): Promise<IDataObject> {
 		const body = this.buildBody([
 			{ param: 'first_name', required: true },
 			{ param: 'phone_number', required: true },
@@ -46,14 +48,14 @@ export class ContactHandler extends BaseResourceHandler {
 		return this.httpRequest({
 			method: 'POST',
 			url: `${this.baseUrl}/contacts`,
-			body,
+			body: this.withCustomFields(body, itemIndex),
 		});
 	}
 
 	/**
 	 * Update a contact by ID
 	 */
-	private async update(itemIndex: number): Promise<any> {
+	private async update(itemIndex: number): Promise<IDataObject> {
 		const contactId = this.getParameter<string>('contactId', itemIndex);
 		const body = this.buildBody([
 			{ param: 'first_name' },
@@ -66,14 +68,14 @@ export class ContactHandler extends BaseResourceHandler {
 		return this.httpRequest({
 			method: 'PUT',
 			url: `${this.baseUrl}/contacts/${contactId}`,
-			body,
+			body: this.withCustomFields(body, itemIndex),
 		});
 	}
 
 	/**
 	 * Get a contact by ID
 	 */
-	private async get(itemIndex: number): Promise<any> {
+	private async get(itemIndex: number): Promise<IDataObject> {
 		const contactId = this.getParameter<string>('contactId', itemIndex);
 
 		return this.httpRequest({
@@ -85,7 +87,7 @@ export class ContactHandler extends BaseResourceHandler {
 	/**
 	 * Delete a contact by ID
 	 */
-	private async delete(itemIndex: number): Promise<any> {
+	private async delete(itemIndex: number): Promise<IDataObject> {
 		const contactId = this.getParameter<string>('contactId', itemIndex);
 
 		return this.httpRequest({
@@ -97,7 +99,7 @@ export class ContactHandler extends BaseResourceHandler {
 	/**
 	 * Get all contacts with filters
 	 */
-	private async getAll(itemIndex: number): Promise<any> {
+	private async getAll(itemIndex: number): Promise<IDataObject> {
 		const { returnAll, limit } = this.getPaginationParams(itemIndex);
 		const search = this.getParameter<IDataObject>('search', itemIndex, {});
 
@@ -119,9 +121,39 @@ export class ContactHandler extends BaseResourceHandler {
 	}
 
 	/**
+	 * Get everything a contact did on every channel, newest first
+	 */
+	private async getHistory(itemIndex: number): Promise<IDataObject> {
+		const contactId = this.getParameter<string>('contactId', itemIndex);
+		const { limit } = this.getPaginationParams(itemIndex);
+		const filters = this.getParameter<IDataObject>('historyFilters', itemIndex, {});
+
+		return this.httpRequestCursor({
+			url: `${this.baseUrl}/contacts/${contactId}/history`,
+			qs: {
+				channels: filters.channels,
+				date_from: this.toApiDateTime(filters.date_from),
+				date_to: this.toApiDateTime(filters.date_to),
+			},
+			pageSize: 100,
+			limit,
+		});
+	}
+
+	/**
+	 * Add the contact's custom fields to a body
+	 */
+	private withCustomFields(body: IDataObject, itemIndex: number): IDataObject {
+		const customFields = this.parseCustomFields(
+			this.getParameter<IDataObject>('custom_fields', itemIndex, {}),
+		);
+		return customFields ? { ...body, custom_fields: customFields } : body;
+	}
+
+	/**
 	 * Get contact by phone number
 	 */
-	private async getByPhone(itemIndex: number): Promise<any> {
+	private async getByPhone(itemIndex: number): Promise<IDataObject> {
 		const phoneNumber = this.getParameter<string>('phoneNumberLookup', itemIndex);
 
 		return this.httpRequest({
@@ -133,7 +165,7 @@ export class ContactHandler extends BaseResourceHandler {
 	/**
 	 * Update contact by phone number
 	 */
-	private async updateByPhone(itemIndex: number): Promise<any> {
+	private async updateByPhone(itemIndex: number): Promise<IDataObject> {
 		const phoneNumber = this.getParameter<string>('phoneNumberLookup', itemIndex);
 		const body = this.buildBody([
 			{ param: 'first_name' },
@@ -146,14 +178,14 @@ export class ContactHandler extends BaseResourceHandler {
 		return this.httpRequest({
 			method: 'PATCH',
 			url: `${this.baseUrl}/contacts/by-phone/${encodeURIComponent(phoneNumber)}`,
-			body,
+			body: this.withCustomFields(body, itemIndex),
 		});
 	}
 
 	/**
 	 * Delete contact by phone number
 	 */
-	private async deleteByPhone(itemIndex: number): Promise<any> {
+	private async deleteByPhone(itemIndex: number): Promise<IDataObject> {
 		const phoneNumber = this.getParameter<string>('phoneNumberLookup', itemIndex);
 
 		return this.httpRequest({
@@ -185,6 +217,10 @@ export class ContactHandler extends BaseResourceHandler {
 
 		if (limit) {
 			qs.limit = limit;
+		}
+
+		if (search.search) {
+			qs.search = search.search;
 		}
 
 		// Check for advanced filter query first

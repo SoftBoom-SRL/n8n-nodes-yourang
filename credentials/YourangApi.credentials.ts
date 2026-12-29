@@ -42,11 +42,11 @@ export class YourangApi implements ICredentialType {
 		},
 	};
 
-	// The block below tells how this credential can be tested
+	// /organizations needs a valid key, while /status answers to anyone
 	test: ICredentialTestRequest = {
 		request: {
 			baseURL: '={{$credentials?.baseUrl}}',
-			url: '/status',
+			url: '/organizations',
 			method: 'GET',
 		},
 	};

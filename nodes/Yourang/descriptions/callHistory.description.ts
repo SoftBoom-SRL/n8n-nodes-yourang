@@ -25,16 +25,22 @@ export const callHistoryOperations: INodeProperties[] = [
 				action: 'Get many calls',
 			},
 			{
-				name: 'Get Transcript',
-				value: 'getTranscript',
-				description: 'Get the transcript for a specific call',
-				action: 'Get call transcript',
+				name: 'Get Reasons',
+				value: 'getReasons',
+				description: 'Get the call reasons set up in the organization',
+				action: 'Get call reasons',
 			},
 			{
 				name: 'Get Summary',
 				value: 'getSummary',
 				description: 'Get AI-generated summary for a specific call',
 				action: 'Get call summary',
+			},
+			{
+				name: 'Get Transcript',
+				value: 'getTranscript',
+				description: 'Get the transcript for a specific call',
+				action: 'Get call transcript',
 			},
 		],
 		default: 'getAll',
@@ -105,45 +111,36 @@ export const callHistoryFields: INodeProperties[] = [
 				type: 'options',
 				options: [
 					{
+						name: 'Busy',
+						value: 'Busy',
+					},
+					{
 						name: 'Completed',
 						value: 'Completed',
+					},
+					{
+						name: 'Ended In Queue',
+						value: 'Ended In Queue',
 					},
 					{
 						name: 'Failed',
 						value: 'Failed',
 					},
 					{
-						name: 'In Progress',
-						value: 'In Progress',
+						name: 'Not Answered',
+						value: 'Not Answered',
 					},
 					{
-						name: 'Cancelled',
-						value: 'Cancelled',
+						name: 'Rejected',
+						value: 'Rejected',
+					},
+					{
+						name: 'Voicemail',
+						value: 'Voicemail',
 					},
 				],
 				default: 'Completed',
 				description: 'Filter by call status',
-			},
-			{
-				displayName: 'Call Type',
-				name: 'call_type',
-				type: 'options',
-				options: [
-					{
-						name: 'Automated',
-						value: 'Automated',
-					},
-					{
-						name: 'Manual',
-						value: 'Manual',
-					},
-					{
-						name: 'Transferred',
-						value: 'Transferred',
-					},
-				],
-				default: 'Automated',
-				description: 'Filter by call type',
 			},
 			{
 				displayName: 'Contact ID',
@@ -151,6 +148,20 @@ export const callHistoryFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'Filter by contact ID',
+			},
+			{
+				displayName: 'Created After',
+				name: 'created_after',
+				type: 'dateTime',
+				default: '',
+				description: 'Only calls recorded after this date. With Sort set to Created At, use it to read just the new ones.',
+			},
+			{
+				displayName: 'From Number',
+				name: 'from_number',
+				type: 'string',
+				default: '',
+				description: 'Filter by the number that called',
 			},
 			{
 				displayName: 'Is Outbound',
@@ -171,6 +182,14 @@ export const callHistoryFields: INodeProperties[] = [
 				name: 'sort',
 				type: 'options',
 				options: [
+					{
+						name: 'Created At (Ascending)',
+						value: 'created_at',
+					},
+					{
+						name: 'Created At (Descending)',
+						value: '-created_at',
+					},
 					{
 						name: 'Duration (Ascending)',
 						value: 'duration',
@@ -198,6 +217,13 @@ export const callHistoryFields: INodeProperties[] = [
 				],
 				default: '-start_time',
 				description: 'Sort field and order',
+			},
+			{
+				displayName: 'To Number',
+				name: 'to_number',
+				type: 'string',
+				default: '',
+				description: 'Filter by the number that was called',
 			},
 		],
 	},

@@ -28,6 +28,12 @@ import { orderOperations, orderFields } from './descriptions/order.description';
 
 import { walletOperations, walletFields } from './descriptions/wallet.description';
 
+import { whatsappOperations, whatsappFields } from './descriptions/whatsapp.description';
+
+import { webchatOperations, webchatFields } from './descriptions/webchat.description';
+
+import { reportOperations, reportFields } from './descriptions/report.description';
+
 // Combine all operations
 export const yourangOperations: INodeProperties[] = [
 	...callHistoryOperations,
@@ -42,6 +48,9 @@ export const yourangOperations: INodeProperties[] = [
 	...contactListOperations,
 	...orderOperations,
 	...walletOperations,
+	...whatsappOperations,
+	...webchatOperations,
+	...reportOperations,
 ];
 
 // Combine all fields
@@ -58,4 +67,7 @@ export const yourangFields: INodeProperties[] = [
 	...contactListFields,
 	...orderFields,
 	...walletFields,
+	...whatsappFields,
+	...webchatFields,
+	...reportFields,
 ];

@@ -1,4 +1,19 @@
-import { IExecuteFunctions, IDataObject, IHttpRequestMethods, NodeApiError, JsonObject } from 'n8n-workflow';
+import {
+	IDataObject,
+	IExecuteFunctions,
+	IHttpRequestMethods,
+	JsonObject,
+	NodeApiError,
+	NodeOperationError,
+} from 'n8n-workflow';
+import { withTimezone } from './dateTime';
+
+/** The envelope of a list: the items are in `data`, or in `data.items` */
+interface ApiResponse extends IDataObject {
+	ok?: boolean;
+	data?: IDataObject[] | (IDataObject & { items?: IDataObject[] });
+	meta?: IDataObject;
+}
 
 /**
  * Base abstract class for resource handlers
@@ -16,12 +31,16 @@ export abstract class BaseResourceHandler {
 	/**
 	 * Execute an operation for this resource
 	 */
-	abstract execute(operation: string, itemIndex: number): Promise<any>;
+	abstract execute(operation: string, itemIndex: number): Promise<IDataObject>;
 
 	/**
 	 * Helper: Get a node parameter
 	 */
-	protected getParameter<T = any>(parameterName: string, itemIndex: number, defaultValue?: T): T {
+	protected getParameter<T = unknown>(
+		parameterName: string,
+		itemIndex: number,
+		defaultValue?: T,
+	): T {
 		return this.context.getNodeParameter(parameterName, itemIndex, defaultValue) as T;
 	}
 
@@ -33,7 +52,8 @@ export abstract class BaseResourceHandler {
 		url: string;
 		body?: IDataObject;
 		qs?: IDataObject;
-	}): Promise<any> {
+		headers?: IDataObject;
+	}): Promise<IDataObject> {
 		try {
 			return await this.context.helpers.httpRequestWithAuthentication.call(
 				this.context,
@@ -43,7 +63,10 @@ export abstract class BaseResourceHandler {
 					url: options.url,
 					body: options.body,
 					qs: options.qs,
-				}
+					headers: options.headers,
+					// The API reads lists as repeated parameters: ?channels=call&channels=order
+					arrayFormat: 'repeat',
+				},
 			);
 		} catch (error) {
 			throw new NodeApiError(this.context.getNode(), error as JsonObject);
@@ -54,7 +77,10 @@ export abstract class BaseResourceHandler {
 	 * Helper: Build request body from parameters (only non-empty values)
 	 * Validates that required fields have non-empty values
 	 */
-	protected buildBody(fields: Array<{ param: string; bodyKey?: string; required?: boolean }>, itemIndex: number): IDataObject {
+	protected buildBody(
+		fields: Array<{ param: string; bodyKey?: string; required?: boolean }>,
+		itemIndex: number,
+	): IDataObject {
 		const body: IDataObject = {};
 		const missingFields: string[] = [];
 
@@ -76,7 +102,10 @@ export abstract class BaseResourceHandler {
 
 		// Throw error if required fields are missing
 		if (missingFields.length > 0) {
-			throw new Error(`Missing required fields: ${missingFields.join(', ')}`);
+			throw new NodeOperationError(
+				this.context.getNode(),
+				`Missing required fields: ${missingFields.join(', ')}`,
+			);
 		}
 
 		return body;
@@ -127,25 +156,26 @@ export abstract class BaseResourceHandler {
 		qs?: IDataObject;
 		pageSize?: number;
 		startOffset?: number;
-	}): Promise<any> {
+	}): Promise<IDataObject> {
 		const pageSize = options.pageSize ?? 50;
 		const maxIterations = 1000;
 		const baseQs = { ...(options.qs ?? {}) };
-		const allData: any[] = [];
-		let offset = typeof options.startOffset === 'number' && options.startOffset > 0 ? options.startOffset : 0;
-		let lastResponse: any;
+		const allData: IDataObject[] = [];
+		let offset =
+			typeof options.startOffset === 'number' && options.startOffset > 0 ? options.startOffset : 0;
+		let lastResponse: ApiResponse | undefined;
 		let totalItems = 0;
 		let hasTotalItems = false;
 
 		for (let iter = 0; iter < maxIterations; iter++) {
-			lastResponse = await this.httpRequest({
+			lastResponse = (await this.httpRequest({
 				method: 'GET',
 				url: options.url,
 				qs: { ...baseQs, limit: pageSize, offset },
-			});
+			})) as ApiResponse;
 
 			const rawData = lastResponse?.data;
-			const items: any[] = Array.isArray(rawData)
+			const items: IDataObject[] = Array.isArray(rawData)
 				? rawData
 				: Array.isArray(rawData?.items)
 					? rawData.items
@@ -158,9 +188,7 @@ export abstract class BaseResourceHandler {
 				hasTotalItems = true;
 			}
 
-			const reachedEnd = hasTotalItems
-				? allData.length >= totalItems
-				: items.length < pageSize;
+			const reachedEnd = hasTotalItems ? allData.length >= totalItems : items.length < pageSize;
 
 			if (items.length === 0 || reachedEnd) {
 				return {
@@ -218,8 +246,85 @@ export abstract class BaseResourceHandler {
 	protected parseMultilineToArray(input: string): string[] {
 		return input
 			.split('\n')
-			.map(line => line.trim())
-			.filter(line => line.length > 0);
+			.map((line) => line.trim())
+			.filter((line) => line.length > 0);
 	}
 
+	/**
+	 * Helper: Fetch the pages of a cursor-paginated endpoint, up to `limit` items.
+	 * The cursor and has_more flag sit in `meta`, or in `data` next to `items`.
+	 * The last cursor is returned in `meta` so that a workflow can resume from it.
+	 */
+	protected async httpRequestCursor(options: {
+		url: string;
+		qs: IDataObject;
+		pageSize: number;
+		limit?: number;
+	}): Promise<IDataObject> {
+		const maxIterations = 1000;
+		const items: IDataObject[] = [];
+		const { limit = Infinity } = options;
+		let cursor = options.qs.cursor as string | undefined;
+		let hasMore = true;
+		let extra: IDataObject = {};
+
+		for (let iter = 0; hasMore && items.length < limit && iter < maxIterations; iter++) {
+			const response = (await this.httpRequest({
+				method: 'GET',
+				url: options.url,
+				qs: this.buildQueryParams({
+					...options.qs,
+					cursor,
+					limit: Math.min(options.pageSize, limit - items.length),
+				}),
+			})) as ApiResponse;
+			const inData = !Array.isArray(response.data);
+			const page = ((inData ? response.data : response.meta) ?? {}) as IDataObject;
+			const { items: pageItems, next_cursor: nextCursor, has_more: more, ...rest } = page;
+			items.push(...((inData ? (pageItems ?? []) : response.data) as IDataObject[]));
+			if (inData) extra = rest;
+			// A cursor that does not move would return the same page forever
+			hasMore = more !== false && Boolean(nextCursor) && nextCursor !== cursor;
+			cursor = (nextCursor as string | null) ?? undefined;
+		}
+
+		return {
+			ok: true,
+			data: items,
+			meta: { ...extra, has_more: hasMore, next_cursor: cursor ?? null },
+		};
+	}
+
+	/**
+	 * Helper: Give a date without an offset the workflow's timezone.
+	 * The n8n date picker returns local time with no offset, which the API would
+	 * otherwise read in its own timezone.
+	 */
+	protected toApiDateTime(value: unknown): string | undefined {
+		return withTimezone(value, this.context.getTimezone());
+	}
+
+	/**
+	 * Helper: Read a JSON parameter, which may be a string or, through an
+	 * expression, an already parsed value
+	 */
+	protected parseJson<T = IDataObject>(value: unknown, label: string): T | undefined {
+		if (typeof value !== 'string') return value as T;
+		if (!value.trim()) return undefined;
+		try {
+			return JSON.parse(value);
+		} catch {
+			throw new NodeOperationError(this.context.getNode(), `${label} must be valid JSON`);
+		}
+	}
+
+	/**
+	 * Helper: Turn a "Custom Fields" collection into { name: value }
+	 */
+	protected parseCustomFields(value: unknown): IDataObject | undefined {
+		const fields = ((value as IDataObject)?.field ?? []) as Array<{ name: string; value: string }>;
+		const named = fields.filter((field) => field.name?.trim());
+		if (named.length === 0) return undefined;
+		return Object.fromEntries(named.map((field) => [field.name.trim(), field.value]));
+	}
 }

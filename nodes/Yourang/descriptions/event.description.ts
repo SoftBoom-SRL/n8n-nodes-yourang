@@ -13,6 +13,12 @@ export const eventOperations: INodeProperties[] = [
 		},
 		options: [
 			{
+				name: 'Create',
+				value: 'create',
+				description: 'Create an event, confirmed at once. Availability is not checked.',
+				action: 'Create an event',
+			},
+			{
 				name: 'Delete',
 				value: 'delete',
 				description: 'Delete an event',
@@ -236,6 +242,10 @@ export const eventFields: INodeProperties[] = [
 		type: 'options',
 		options: [
 			{
+				name: '(Keep Current)',
+				value: '',
+			},
+			{
 				name: 'Approved',
 				value: 'APPROVED',
 			},
@@ -262,7 +272,7 @@ export const eventFields: INodeProperties[] = [
 				operation: ['update'],
 			},
 		},
-		default: 'PENDING',
+		default: '',
 		description: 'Event status (optional)',
 	},
 	{
@@ -278,5 +288,229 @@ export const eventFields: INodeProperties[] = [
 		default: true,
 		required: true,
 		description: 'Whether to approve or reject (true to approve, false to reject)',
+	},
+	{
+		displayName: 'Summary',
+		name: 'summary',
+		type: 'string',
+		displayOptions: {
+			show: {
+				resource: ['event'],
+				operation: ['create'],
+			},
+		},
+		required: true,
+		default: '',
+		description: 'Title of the event',
+	},
+	{
+		displayName: 'Client Full Name',
+		name: 'client_full_name',
+		type: 'string',
+		displayOptions: {
+			show: {
+				resource: ['event'],
+				operation: ['create'],
+			},
+		},
+		required: true,
+		default: '',
+	},
+	{
+		displayName: 'Starting Date',
+		name: 'starting_date',
+		type: 'dateTime',
+		displayOptions: {
+			show: {
+				resource: ['event'],
+				operation: ['create'],
+			},
+		},
+		required: true,
+		default: '',
+		description: 'Read in the timezone of the workflow unless it carries an offset',
+	},
+	{
+		displayName: 'Ending Date',
+		name: 'ending_date',
+		type: 'dateTime',
+		displayOptions: {
+			show: {
+				resource: ['event'],
+				operation: ['create'],
+			},
+		},
+		required: true,
+		default: '',
+		description: 'Read in the timezone of the workflow unless it carries an offset',
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		displayOptions: {
+			show: {
+				resource: ['event'],
+				operation: ['create'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Client Email',
+				name: 'client_email',
+				type: 'string',
+				placeholder: 'name@email.com',
+				default: '',
+			},
+			{
+				displayName: 'Client Phone Number',
+				name: 'client_phone_number',
+				type: 'string',
+				default: '',
+				description: 'Phone number in E.164 format (e.g., +1234567890)',
+			},
+			{
+				displayName: 'Custom Fields',
+				name: 'custom_fields',
+				type: 'fixedCollection',
+				placeholder: 'Add Custom Field',
+				typeOptions: {
+					multipleValues: true,
+				},
+				options: [
+					{
+						name: 'field',
+						displayName: 'Field',
+						values: [
+							{
+								displayName: 'Name',
+								name: 'name',
+								type: 'string',
+								default: '',
+							},
+							{
+								displayName: 'Value',
+								name: 'value',
+								type: 'string',
+								default: '',
+							},
+						],
+					},
+				],
+				default: {},
+				description: 'Extra values to save on the event, by name',
+			},
+			{
+				displayName: 'Description',
+				name: 'description',
+				type: 'string',
+				typeOptions: {
+					rows: 3,
+				},
+				default: '',
+				description: 'Longer text about the event',
+			},
+			{
+				displayName: 'Details',
+				name: 'details',
+				type: 'string',
+				typeOptions: {
+					rows: 3,
+				},
+				default: '',
+				description: 'Notes shown on the event',
+			},
+			{
+				displayName: 'Location',
+				name: 'location',
+				type: 'string',
+				default: '',
+			},
+			{
+				displayName: 'Party Size',
+				name: 'party_size',
+				type: 'number',
+				typeOptions: {
+					minValue: 1,
+				},
+				default: 1,
+				description: 'Number of people',
+			},
+		],
+		default: {},
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		displayOptions: {
+			show: {
+				resource: ['event'],
+				operation: ['update'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Custom Fields',
+				name: 'custom_fields',
+				type: 'fixedCollection',
+				placeholder: 'Add Custom Field',
+				typeOptions: {
+					multipleValues: true,
+				},
+				options: [
+					{
+						name: 'field',
+						displayName: 'Field',
+						values: [
+							{
+								displayName: 'Name',
+								name: 'name',
+								type: 'string',
+								default: '',
+							},
+							{
+								displayName: 'Value',
+								name: 'value',
+								type: 'string',
+								default: '',
+							},
+						],
+					},
+				],
+				default: {},
+				description: 'Extra values to save on the event, by name',
+			},
+			{
+				displayName: 'Description',
+				name: 'description',
+				type: 'string',
+				typeOptions: {
+					rows: 3,
+				},
+				default: '',
+				description: 'Longer text about the event',
+			},
+			{
+				displayName: 'Party Size',
+				name: 'party_size',
+				type: 'number',
+				typeOptions: {
+					minValue: 1,
+				},
+				default: 1,
+				description: 'Number of people',
+			},
+			{
+				displayName: 'Summary',
+				name: 'summary',
+				type: 'string',
+				default: '',
+				description: 'Title of the event',
+			},
+		],
+		default: {},
 	},
 ];

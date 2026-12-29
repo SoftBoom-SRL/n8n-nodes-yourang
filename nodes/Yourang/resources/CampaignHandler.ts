@@ -1,8 +1,8 @@
-import { IDataObject } from 'n8n-workflow';
+import { IDataObject, NodeOperationError } from 'n8n-workflow';
 import { BaseResourceHandler } from './BaseResourceHandler';
 
 export class CampaignHandler extends BaseResourceHandler {
-	async execute(operation: string, itemIndex: number): Promise<any> {
+	async execute(operation: string, itemIndex: number): Promise<IDataObject> {
 		switch (operation) {
 			case 'getAll':
 				return this.getAll(itemIndex);
@@ -19,11 +19,11 @@ export class CampaignHandler extends BaseResourceHandler {
 			case 'stop':
 				return this.stop(itemIndex);
 			default:
-				throw new Error(`Unknown operation: ${operation}`);
+				throw new NodeOperationError(this.context.getNode(), `Unknown operation: ${operation}`);
 		}
 	}
 
-	private async getAll(itemIndex: number): Promise<any> {
+	private async getAll(itemIndex: number): Promise<IDataObject> {
 		const { returnAll, limit } = this.getPaginationParams(itemIndex);
 		const filters = this.getParameter<IDataObject>('filters', itemIndex, {});
 
@@ -49,7 +49,7 @@ export class CampaignHandler extends BaseResourceHandler {
 		});
 	}
 
-	private async get(itemIndex: number): Promise<any> {
+	private async get(itemIndex: number): Promise<IDataObject> {
 		const campaignId = this.getCampaignId(itemIndex);
 
 		return this.httpRequest({
@@ -58,7 +58,7 @@ export class CampaignHandler extends BaseResourceHandler {
 		});
 	}
 
-	private async getStats(itemIndex: number): Promise<any> {
+	private async getStats(itemIndex: number): Promise<IDataObject> {
 		const campaignId = this.getCampaignId(itemIndex);
 
 		return this.httpRequest({
@@ -67,7 +67,7 @@ export class CampaignHandler extends BaseResourceHandler {
 		});
 	}
 
-	private async pause(itemIndex: number): Promise<any> {
+	private async pause(itemIndex: number): Promise<IDataObject> {
 		const campaignId = this.getCampaignId(itemIndex);
 
 		return this.httpRequest({
@@ -76,7 +76,7 @@ export class CampaignHandler extends BaseResourceHandler {
 		});
 	}
 
-	private async resume(itemIndex: number): Promise<any> {
+	private async resume(itemIndex: number): Promise<IDataObject> {
 		const campaignId = this.getCampaignId(itemIndex);
 
 		return this.httpRequest({
@@ -85,7 +85,7 @@ export class CampaignHandler extends BaseResourceHandler {
 		});
 	}
 
-	private async start(itemIndex: number): Promise<any> {
+	private async start(itemIndex: number): Promise<IDataObject> {
 		const campaignId = this.getCampaignId(itemIndex);
 
 		return this.httpRequest({
@@ -94,7 +94,7 @@ export class CampaignHandler extends BaseResourceHandler {
 		});
 	}
 
-	private async stop(itemIndex: number): Promise<any> {
+	private async stop(itemIndex: number): Promise<IDataObject> {
 		const campaignId = this.getCampaignId(itemIndex);
 
 		return this.httpRequest({
@@ -107,7 +107,7 @@ export class CampaignHandler extends BaseResourceHandler {
 		const campaignId = this.getParameter<string>('campaignId', itemIndex);
 
 		if (!campaignId || !campaignId.trim()) {
-			throw new Error('Campaign ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Campaign ID is required');
 		}
 
 		return campaignId;
