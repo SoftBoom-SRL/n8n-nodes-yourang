@@ -43,6 +43,12 @@ export const contactOperations: INodeProperties[] = [
 				action: 'Get contact by phone',
 			},
 			{
+				name: 'Get History',
+				value: 'getHistory',
+				description: 'Get calls, bookings, orders and chats of a contact, newest first',
+				action: 'Get contact history',
+			},
+			{
 				name: 'Get Many',
 				value: 'getAll',
 				description: 'Get many contacts',
@@ -73,7 +79,7 @@ export const contactFields: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['contact'],
-				operation: ['get', 'update', 'delete'],
+				operation: ['get', 'getHistory', 'update', 'delete'],
 			},
 		},
 		default: '',
@@ -195,7 +201,7 @@ export const contactFields: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['contact'],
-				operation: ['getAll'],
+				operation: ['getAll', 'getHistory'],
 			},
 		},
 		default: false,
@@ -208,7 +214,7 @@ export const contactFields: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['contact'],
-				operation: ['getAll'],
+				operation: ['getAll', 'getHistory'],
 				returnAll: [false],
 			},
 		},
@@ -280,6 +286,13 @@ export const contactFields: INodeProperties[] = [
 				description: 'Filter by phone number',
 			},
 			{
+				displayName: 'Search Text',
+				name: 'search',
+				type: 'string',
+				default: '',
+				description: 'Text to look for in the name, email and phone number',
+			},
+			{
 				displayName: 'Sort',
 				name: 'sort',
 				type: 'options',
@@ -336,5 +349,102 @@ export const contactFields: INodeProperties[] = [
 		placeholder: 'first_name:John|last_name:Doe&email:test@test.com',
 		description: 'Advanced filter query with OR (|) and AND (&) operators. Overrides simple filters if provided.',
 		hint: 'Format: field:value|field:value&field:value',
+	},
+	{
+		displayName: 'Custom Fields',
+		name: 'custom_fields',
+		type: 'fixedCollection',
+		placeholder: 'Add Custom Field',
+		typeOptions: {
+			multipleValues: true,
+		},
+		displayOptions: {
+			show: {
+				resource: ['contact'],
+				operation: ['create', 'update', 'updateByPhone'],
+			},
+		},
+		options: [
+			{
+				name: 'field',
+				displayName: 'Field',
+				values: [
+					{
+						displayName: 'Name',
+						name: 'name',
+						type: 'string',
+						default: '',
+					},
+					{
+						displayName: 'Value',
+						name: 'value',
+						type: 'string',
+						default: '',
+					},
+				],
+			},
+		],
+		default: {},
+		description: 'Fields by name. A name that does not exist yet is created.',
+	},
+	{
+		displayName: 'Filters',
+		name: 'historyFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		displayOptions: {
+			show: {
+				resource: ['contact'],
+				operation: ['getHistory'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Channels',
+				name: 'channels',
+				type: 'multiOptions',
+				options: [
+					{
+						name: 'Booking',
+						value: 'booking',
+					},
+					{
+						name: 'Call',
+						value: 'call',
+					},
+					{
+						name: 'Facebook and Instagram',
+						value: 'meta_dm',
+					},
+					{
+						name: 'Order',
+						value: 'order',
+					},
+					{
+						name: 'Website Chat',
+						value: 'webchat',
+					},
+					{
+						name: 'WhatsApp',
+						value: 'whatsapp',
+					},
+				],
+				default: [],
+				description: 'Leave empty for all of them',
+			},
+			{
+				displayName: 'From',
+				name: 'date_from',
+				type: 'dateTime',
+				default: '',
+			},
+			{
+				displayName: 'To',
+				name: 'date_to',
+				type: 'dateTime',
+				default: '',
+			},
+		],
+		default: {},
 	},
 ];

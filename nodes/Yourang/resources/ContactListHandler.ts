@@ -1,8 +1,8 @@
-import { IDataObject } from 'n8n-workflow';
+import { IDataObject, NodeOperationError } from 'n8n-workflow';
 import { BaseResourceHandler } from './BaseResourceHandler';
 
 export class ContactListHandler extends BaseResourceHandler {
-	async execute(operation: string, itemIndex: number): Promise<any> {
+	async execute(operation: string, itemIndex: number): Promise<IDataObject> {
 		switch (operation) {
 			case 'getAll':
 				return this.getAll(itemIndex);
@@ -15,11 +15,11 @@ export class ContactListHandler extends BaseResourceHandler {
 			case 'removeContacts':
 				return this.removeContacts(itemIndex);
 			default:
-				throw new Error(`Unknown operation: ${operation}`);
+				throw new NodeOperationError(this.context.getNode(), `Unknown operation: ${operation}`);
 		}
 	}
 
-	private async getAll(itemIndex: number): Promise<any> {
+	private async getAll(itemIndex: number): Promise<IDataObject> {
 		const { returnAll, limit } = this.getPaginationParams(itemIndex);
 		const filters = this.getParameter<IDataObject>('filters', itemIndex, {});
 
@@ -36,7 +36,7 @@ export class ContactListHandler extends BaseResourceHandler {
 		});
 	}
 
-	private async get(itemIndex: number): Promise<any> {
+	private async get(itemIndex: number): Promise<IDataObject> {
 		const contactListId = this.getContactListId(itemIndex);
 
 		return this.httpRequest({
@@ -45,7 +45,7 @@ export class ContactListHandler extends BaseResourceHandler {
 		});
 	}
 
-	private async getContacts(itemIndex: number): Promise<any> {
+	private async getContacts(itemIndex: number): Promise<IDataObject> {
 		const contactListId = this.getContactListId(itemIndex);
 		const { returnAll, limit } = this.getPaginationParams(itemIndex);
 
@@ -64,7 +64,7 @@ export class ContactListHandler extends BaseResourceHandler {
 		});
 	}
 
-	private async addContacts(itemIndex: number): Promise<any> {
+	private async addContacts(itemIndex: number): Promise<IDataObject> {
 		const contactListId = this.getContactListId(itemIndex);
 		const body = this.buildMembershipBody(itemIndex);
 
@@ -80,7 +80,7 @@ export class ContactListHandler extends BaseResourceHandler {
 		});
 	}
 
-	private async removeContacts(itemIndex: number): Promise<any> {
+	private async removeContacts(itemIndex: number): Promise<IDataObject> {
 		const contactListId = this.getContactListId(itemIndex);
 		const body = this.buildMembershipBody(itemIndex);
 
@@ -95,7 +95,7 @@ export class ContactListHandler extends BaseResourceHandler {
 		const contactListId = this.getParameter<string>('contactListId', itemIndex);
 
 		if (!contactListId || !contactListId.trim()) {
-			throw new Error('Contact List ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Contact List ID is required');
 		}
 
 		return contactListId.trim();
@@ -110,11 +110,11 @@ export class ContactListHandler extends BaseResourceHandler {
 		);
 
 		if (contactIds.length === 0 && phoneNumbers.length === 0) {
-			throw new Error('At least one Contact ID or Phone Number is required');
+			throw new NodeOperationError(this.context.getNode(), 'At least one Contact ID or Phone Number is required');
 		}
 
 		if (contactIds.length + phoneNumbers.length > 500) {
-			throw new Error('A maximum of 500 entries (contact IDs and phone numbers combined) is allowed per request');
+			throw new NodeOperationError(this.context.getNode(), 'A maximum of 500 entries (contact IDs and phone numbers combined) is allowed per request');
 		}
 
 		const body: IDataObject = {};

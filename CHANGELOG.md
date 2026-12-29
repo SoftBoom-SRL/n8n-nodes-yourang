@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - Unreleased
+
+### Added
+- **WhatsApp**: read conversations, messages and templates, send texts and templates
+- **Website Chat**: read conversations
+- **Report**: what the agents did in a period
+- **Event**: Create, plus summary, description, party size and custom fields
+- **Contact**: Get History, custom fields, text search
+- **Agent**: Update. **Agent Tool**: Place Order and the newer booking and transfer settings
+- **Call History**: Get Reasons, filters by date and by calling or called number
+- **Workflow**: Execute for Contact List, input data in Execute
+- **Trigger**: seven WhatsApp, website chat and campaign events
+- The node can be used as a tool by an n8n AI Agent
+
+### Changed
+- Dates without an offset are read in the timezone of the workflow, filters included
+- Agent Tool > Update sends only the fields you add. Nodes already in a workflow keep the old form
+- The credential test fails with a wrong API key
+- With "continue on error", the output also carries the reason given by the API
+
+### Fixed
+- Event > Update failed because it used PUT, and always sent a status
+- Agent Tool > Update could not switch off a tool or its SMS, and sent departments as text
+- Call History offered filters the API does not have (call type, In Progress, Cancelled)
+- The trigger answers 401 to a wrong signature
+- The templates did not load the node
+
 ## [0.7.0] - 2026-04-02
 
 ### Changed

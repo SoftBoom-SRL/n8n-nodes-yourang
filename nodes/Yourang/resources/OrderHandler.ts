@@ -1,4 +1,4 @@
-import { IDataObject } from 'n8n-workflow';
+import { IDataObject, NodeOperationError } from 'n8n-workflow';
 import { BaseResourceHandler } from './BaseResourceHandler';
 
 /**
@@ -8,7 +8,7 @@ export class OrderHandler extends BaseResourceHandler {
 	/**
 	 * Execute an Order operation
 	 */
-	async execute(operation: string, itemIndex: number): Promise<any> {
+	async execute(operation: string, itemIndex: number): Promise<IDataObject> {
 		switch (operation) {
 			case 'get':
 				return this.get(itemIndex);
@@ -17,18 +17,18 @@ export class OrderHandler extends BaseResourceHandler {
 			case 'update':
 				return this.update(itemIndex);
 			default:
-				throw new Error(`Unknown operation: ${operation}`);
+				throw new NodeOperationError(this.context.getNode(), `Unknown operation: ${operation}`);
 		}
 	}
 
 	/**
 	 * Get a single order by ID
 	 */
-	private async get(itemIndex: number): Promise<any> {
+	private async get(itemIndex: number): Promise<IDataObject> {
 		const orderId = this.getParameter<string>('orderId', itemIndex);
 
 		if (!orderId || !orderId.trim()) {
-			throw new Error('Order ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Order ID is required');
 		}
 
 		return this.httpRequest({
@@ -40,14 +40,15 @@ export class OrderHandler extends BaseResourceHandler {
 	/**
 	 * Get all orders with optional filters
 	 */
-	private async getAll(itemIndex: number): Promise<any> {
+	private async getAll(itemIndex: number): Promise<IDataObject> {
 		const { returnAll, limit } = this.getPaginationParams(itemIndex);
 		const filters = this.getParameter<IDataObject>('filters', itemIndex, {});
 
 		const qs = this.buildQueryParams({
 			sort: filters.sort,
 			status: filters.status,
-			created_after: filters.created_after,
+			created_after: this.toApiDateTime(filters.created_after),
+			updated_after: this.toApiDateTime(filters.updated_after),
 		});
 
 		if (returnAll) {
@@ -64,11 +65,11 @@ export class OrderHandler extends BaseResourceHandler {
 	/**
 	 * Update an order
 	 */
-	private async update(itemIndex: number): Promise<any> {
+	private async update(itemIndex: number): Promise<IDataObject> {
 		const orderId = this.getParameter<string>('orderId', itemIndex);
 
 		if (!orderId || !orderId.trim()) {
-			throw new Error('Order ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Order ID is required');
 		}
 
 		const updateFields = this.getParameter<IDataObject>('updateFields', itemIndex, {});
@@ -79,7 +80,7 @@ export class OrderHandler extends BaseResourceHandler {
 			typeof updateFields.status_reason === 'string' ? updateFields.status_reason.trim() : '';
 
 		if (status === 'refused' && !statusReason) {
-			throw new Error('Status Reason is required when Status is set to Refused');
+			throw new NodeOperationError(this.context.getNode(), 'Status Reason is required when Status is set to Refused');
 		}
 
 		const body: IDataObject = {};
@@ -97,7 +98,7 @@ export class OrderHandler extends BaseResourceHandler {
 		}
 
 		if (Object.keys(body).length === 0) {
-			throw new Error('No fields provided to update. Please add at least one value in Update Fields');
+			throw new NodeOperationError(this.context.getNode(), 'No fields provided to update. Please add at least one value in Update Fields');
 		}
 
 		return this.httpRequest({

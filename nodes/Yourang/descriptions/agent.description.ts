@@ -24,6 +24,12 @@ export const agentOperations: INodeProperties[] = [
 				description: 'Get many agents for the authenticated organization',
 				action: 'Get many agents',
 			},
+			{
+				name: 'Update',
+				value: 'update',
+				description: 'Update the prompt, voice, languages or style of an agent',
+				action: 'Update an agent',
+			},
 		],
 		default: 'getAll',
 	},
@@ -37,12 +43,12 @@ export const agentFields: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['agent'],
-				operation: ['get'],
+				operation: ['get', 'update'],
 			},
 		},
 		default: '',
 		required: true,
-		description: 'The ID of the agent to retrieve',
+		description: 'The ID of the agent',
 	},
 	{
 		displayName: 'Return All',
@@ -97,13 +103,188 @@ export const agentFields: INodeProperties[] = [
 						value: 'inbound',
 					},
 					{
+						name: 'Messaging',
+						value: 'meta',
+					},
+					{
 						name: 'Outbound',
 						value: 'outbound',
 					},
 				],
 				default: 'inbound',
-				description: 'Filter agents by type (inbound or outbound)',
+				description: 'Filter agents by type',
 			},
 		],
+	},
+	{
+		displayName: 'Update Fields',
+		name: 'updateFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		displayOptions: {
+			show: {
+				resource: ['agent'],
+				operation: ['update'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Conversation Style',
+				name: 'conversation_style',
+				type: 'fixedCollection',
+				placeholder: 'Set Style',
+				options: [
+					{
+						name: 'style',
+						displayName: 'Style',
+						values: [
+							{
+								displayName: 'Custom Note',
+								name: 'custom_note',
+								type: 'string',
+								default: '',
+								description: 'Extra instruction on the style, up to 500 characters',
+							},
+							{
+								displayName: 'Formality',
+								name: 'formality',
+								type: 'options',
+								options: [
+									{
+										name: 'Balanced',
+										value: 'balanced',
+									},
+									{
+										name: 'Formal',
+										value: 'formal',
+									},
+									{
+										name: 'Informal',
+										value: 'informal',
+									},
+								],
+								default: 'balanced',
+							},
+							{
+								displayName: 'Pace',
+								name: 'pace',
+								type: 'options',
+								options: [
+									{
+										name: 'Brisk',
+										value: 'brisk',
+									},
+									{
+										name: 'Natural',
+										value: 'natural',
+									},
+									{
+										name: 'Relaxed',
+										value: 'relaxed',
+									},
+								],
+								default: 'natural',
+							},
+							{
+								displayName: 'Response Length',
+								name: 'response_length',
+								type: 'options',
+								options: [
+									{
+										name: 'Balanced',
+										value: 'balanced',
+									},
+									{
+										name: 'Concise',
+										value: 'concise',
+									},
+									{
+										name: 'Detailed',
+										value: 'detailed',
+									},
+								],
+								default: 'balanced',
+							},
+							{
+								displayName: 'Tone',
+								name: 'tone',
+								type: 'options',
+								options: [
+									{
+										name: 'Direct',
+										value: 'direct',
+									},
+									{
+										name: 'Friendly',
+										value: 'friendly',
+									},
+									{
+										name: 'Professional',
+										value: 'professional',
+									},
+									{
+										name: 'Warm',
+										value: 'warm',
+									},
+								],
+								default: 'friendly',
+							},
+						],
+					},
+				],
+				default: {},
+			},
+			{
+				displayName: 'Default Language',
+				name: 'default_language',
+				type: 'string',
+				placeholder: 'e.g. en',
+				default: '',
+				description: 'ISO 639-1 code',
+			},
+			{
+				displayName: 'First Message',
+				name: 'first_message',
+				type: 'string',
+				typeOptions: {
+					rows: 3,
+				},
+				default: '',
+				description: 'What the agent says when the call starts, up to 1000 characters',
+			},
+			{
+				displayName: 'Prompt Instructions',
+				name: 'prompt_instructions',
+				type: 'string',
+				typeOptions: {
+					rows: 8,
+				},
+				default: '',
+				description: 'Replaces all the current instructions of the agent',
+			},
+			{
+				displayName: 'Supported Languages',
+				name: 'supported_languages',
+				type: 'string',
+				placeholder: 'e.g. en, it, es',
+				default: '',
+				description: 'Comma-separated ISO 639-1 codes. Replaces the current list.',
+			},
+			{
+				displayName: 'Voice ID',
+				name: 'selected_voice',
+				type: 'string',
+				default: '',
+			},
+			{
+				displayName: 'Voice Model',
+				name: 'ai_provider',
+				type: 'string',
+				default: '',
+				description: 'Name of the model, as listed by the API at /agents/models',
+			},
+		],
+		default: {},
+		description: 'Only the fields you add are changed. They apply from the next call.',
 	},
 ];

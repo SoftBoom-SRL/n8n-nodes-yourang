@@ -19,6 +19,12 @@ export const workflowOperations: INodeProperties[] = [
 				action: 'Execute a workflow',
 			},
 			{
+				name: 'Execute for Contact List',
+				value: 'executeForContactList',
+				description: 'Execute a workflow once for each contact of a list',
+				action: 'Execute a workflow for a contact list',
+			},
+			{
 				name: 'Get',
 				value: 'get',
 				description: 'Get workflow details',
@@ -39,8 +45,8 @@ export const workflowOperations: INodeProperties[] = [
 			{
 				name: 'Get Many',
 				value: 'getAll',
-				description: 'List many workflows',
-				action: 'List all workflows',
+				description: 'Get many workflows',
+				action: 'Get many workflows',
 			},
 		],
 		default: 'getAll',
@@ -169,7 +175,7 @@ export const workflowFields: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['workflow'],
-				operation: ['get', 'execute', 'getExecutions', 'getExecutionDetails'],
+				operation: ['get', 'execute', 'executeForContactList', 'getExecutions', 'getExecutionDetails'],
 			},
 		},
 		default: '',
@@ -191,7 +197,7 @@ export const workflowFields: INodeProperties[] = [
 			},
 		},
 		default: '',
-		placeholder: '+393348470651',
+		placeholder: '+393471234567',
 		description: 'Phone number to call',
 		required: true,
 	},
@@ -344,5 +350,31 @@ export const workflowFields: INodeProperties[] = [
 		default: '',
 		required: true,
 		description: 'The ID of the execution',
+	},
+	{
+		displayName: 'Input Data',
+		name: 'inputData',
+		type: 'json',
+		displayOptions: {
+			show: {
+				resource: ['workflow'],
+				operation: ['execute'],
+			},
+		},
+		default: '{}',
+		description: 'More values for the workflow, as a JSON object. They can be used in its nodes.',
+	},
+	{
+		displayName: 'Contact List ID',
+		name: 'contactListId',
+		type: 'string',
+		displayOptions: {
+			show: {
+				resource: ['workflow'],
+				operation: ['executeForContactList'],
+			},
+		},
+		required: true,
+		default: '',
 	},
 ];

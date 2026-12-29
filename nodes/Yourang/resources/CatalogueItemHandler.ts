@@ -1,4 +1,4 @@
-import { IDataObject } from 'n8n-workflow';
+import { IDataObject, NodeOperationError } from 'n8n-workflow';
 import { BaseResourceHandler } from './BaseResourceHandler';
 
 /**
@@ -8,7 +8,7 @@ export class CatalogueItemHandler extends BaseResourceHandler {
 	/**
 	 * Execute a Catalogue Item operation
 	 */
-	async execute(operation: string, itemIndex: number): Promise<any> {
+	async execute(operation: string, itemIndex: number): Promise<IDataObject> {
 		switch (operation) {
 			case 'assign':
 				return this.assign(itemIndex);
@@ -23,14 +23,14 @@ export class CatalogueItemHandler extends BaseResourceHandler {
 			case 'update':
 				return this.update(itemIndex);
 			default:
-				throw new Error(`Unknown operation: ${operation}`);
+				throw new NodeOperationError(this.context.getNode(), `Unknown operation: ${operation}`);
 		}
 	}
 
 	/**
 	 * Assign items to a catalogue, or unassign them when no catalogue is provided
 	 */
-	private async assign(itemIndex: number): Promise<any> {
+	private async assign(itemIndex: number): Promise<IDataObject> {
 		const itemIdsRaw = this.getParameter<string>('itemIds', itemIndex, '');
 		const itemIds = itemIdsRaw
 			.split(',')
@@ -38,7 +38,7 @@ export class CatalogueItemHandler extends BaseResourceHandler {
 			.filter((id) => id.length > 0);
 
 		if (itemIds.length === 0) {
-			throw new Error('At least one Item ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'At least one Item ID is required');
 		}
 
 		const catalogueId = this.getParameter<string>('catalogueId', itemIndex, '');
@@ -57,11 +57,11 @@ export class CatalogueItemHandler extends BaseResourceHandler {
 	/**
 	 * Create a new catalogue item
 	 */
-	private async create(itemIndex: number): Promise<any> {
+	private async create(itemIndex: number): Promise<IDataObject> {
 		const name = this.getParameter<string>('name', itemIndex, '');
 
 		if (!name || !name.trim()) {
-			throw new Error('Name is required');
+			throw new NodeOperationError(this.context.getNode(), 'Name is required');
 		}
 
 		const additionalFields = this.getParameter<IDataObject>('additionalFields', itemIndex, {});
@@ -85,11 +85,11 @@ export class CatalogueItemHandler extends BaseResourceHandler {
 	/**
 	 * Get a catalogue item by ID
 	 */
-	private async get(itemIndex: number): Promise<any> {
+	private async get(itemIndex: number): Promise<IDataObject> {
 		const itemId = this.getParameter<string>('itemId', itemIndex);
 
 		if (!itemId || !itemId.trim()) {
-			throw new Error('Item ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Item ID is required');
 		}
 
 		return this.httpRequest({
@@ -101,7 +101,7 @@ export class CatalogueItemHandler extends BaseResourceHandler {
 	/**
 	 * Get all catalogue items with filters and pagination
 	 */
-	private async getAll(itemIndex: number): Promise<any> {
+	private async getAll(itemIndex: number): Promise<IDataObject> {
 		const { returnAll, limit } = this.getPaginationParams(itemIndex);
 		const filters = this.getParameter<IDataObject>('filters', itemIndex, {});
 
@@ -130,11 +130,11 @@ export class CatalogueItemHandler extends BaseResourceHandler {
 	/**
 	 * Update a catalogue item by ID
 	 */
-	private async update(itemIndex: number): Promise<any> {
+	private async update(itemIndex: number): Promise<IDataObject> {
 		const itemId = this.getParameter<string>('itemId', itemIndex);
 
 		if (!itemId || !itemId.trim()) {
-			throw new Error('Item ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Item ID is required');
 		}
 
 		const updateFields = this.getParameter<IDataObject>('updateFields', itemIndex, {});
@@ -158,11 +158,11 @@ export class CatalogueItemHandler extends BaseResourceHandler {
 	/**
 	 * Delete a catalogue item by ID
 	 */
-	private async delete(itemIndex: number): Promise<any> {
+	private async delete(itemIndex: number): Promise<IDataObject> {
 		const itemId = this.getParameter<string>('itemId', itemIndex);
 
 		if (!itemId || !itemId.trim()) {
-			throw new Error('Item ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Item ID is required');
 		}
 
 		return this.httpRequest({

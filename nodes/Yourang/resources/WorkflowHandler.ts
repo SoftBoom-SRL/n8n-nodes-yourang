@@ -1,8 +1,8 @@
-import { IDataObject } from 'n8n-workflow';
+import { IDataObject, NodeOperationError } from 'n8n-workflow';
 import { BaseResourceHandler } from './BaseResourceHandler';
 
 export class WorkflowHandler extends BaseResourceHandler {
-	async execute(operation: string, itemIndex: number): Promise<any> {
+	async execute(operation: string, itemIndex: number): Promise<IDataObject> {
 		switch (operation) {
 			case 'getAll':
 				return this.getAll(itemIndex);
@@ -10,16 +10,18 @@ export class WorkflowHandler extends BaseResourceHandler {
 				return this.get(itemIndex);
 			case 'execute':
 				return this.executeWorkflow(itemIndex);
+			case 'executeForContactList':
+				return this.executeForContactList(itemIndex);
 			case 'getExecutions':
 				return this.getExecutions(itemIndex);
 			case 'getExecutionDetails':
 				return this.getExecutionDetails(itemIndex);
 			default:
-				throw new Error(`Unknown operation: ${operation}`);
+				throw new NodeOperationError(this.context.getNode(), `Unknown operation: ${operation}`);
 		}
 	}
 
-	private async getAll(itemIndex: number): Promise<any> {
+	private async getAll(itemIndex: number): Promise<IDataObject> {
 		const { returnAll, limit } = this.getPaginationParams(itemIndex);
 		const filters = this.getParameter<IDataObject>('filters', itemIndex, {});
 		const advancedFilter = this.getParameter<string>('advancedFilter', itemIndex, '');
@@ -37,11 +39,11 @@ export class WorkflowHandler extends BaseResourceHandler {
 		});
 	}
 
-	private async get(itemIndex: number): Promise<any> {
+	private async get(itemIndex: number): Promise<IDataObject> {
 		const workflowId = this.getParameter<string>('workflowId', itemIndex);
 
 		if (!workflowId || !workflowId.trim()) {
-			throw new Error('Workflow ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Workflow ID is required');
 		}
 
 		return this.httpRequest({
@@ -50,21 +52,23 @@ export class WorkflowHandler extends BaseResourceHandler {
 		});
 	}
 
-	private async executeWorkflow(itemIndex: number): Promise<any> {
+	private async executeWorkflow(itemIndex: number): Promise<IDataObject> {
 		const workflowId = this.getParameter<string>('workflowId', itemIndex);
 		const toNumber = this.getParameter<string>('to_number', itemIndex);
 
 		if (!workflowId || !workflowId.trim()) {
-			throw new Error('Workflow ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Workflow ID is required');
 		}
 
 		if (!toNumber || !toNumber.trim()) {
-			throw new Error('To Number is required');
+			throw new NodeOperationError(this.context.getNode(), 'To Number is required');
 		}
 
-		const body: IDataObject = {
-			to_number: toNumber,
-		};
+		const inputData = this.parseJson(
+			this.getParameter('inputData', itemIndex, '{}'),
+			'Input Data',
+		);
+		const body: IDataObject = { ...inputData, to_number: toNumber };
 
 		return this.httpRequest({
 			method: 'POST',
@@ -73,10 +77,21 @@ export class WorkflowHandler extends BaseResourceHandler {
 		});
 	}
 
-	private async getExecutions(itemIndex: number): Promise<any> {
+	private async executeForContactList(itemIndex: number): Promise<IDataObject> {
+		const workflowId = this.getParameter<string>('workflowId', itemIndex);
+		const contactListId = this.getParameter<string>('contactListId', itemIndex);
+
+		return this.httpRequest({
+			method: 'POST',
+			url: `${this.baseUrl}/workflows/${workflowId}/execute/contact-list`,
+			body: { contact_list_id: contactListId },
+		});
+	}
+
+	private async getExecutions(itemIndex: number): Promise<IDataObject> {
 		const workflowId = this.getParameter<string>('workflowId', itemIndex);
 		if (!workflowId || !workflowId.trim()) {
-			throw new Error('Workflow ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Workflow ID is required');
 		}
 
 		const { returnAll, limit } = this.getPaginationParams(itemIndex);
@@ -108,16 +123,16 @@ export class WorkflowHandler extends BaseResourceHandler {
 		});
 	}
 
-	private async getExecutionDetails(itemIndex: number): Promise<any> {
+	private async getExecutionDetails(itemIndex: number): Promise<IDataObject> {
 		const workflowId = this.getParameter<string>('workflowId', itemIndex);
 		const executionId = this.getParameter<string>('executionId', itemIndex);
 
 		if (!workflowId || !workflowId.trim()) {
-			throw new Error('Workflow ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Workflow ID is required');
 		}
 
 		if (!executionId || !executionId.trim()) {
-			throw new Error('Execution ID is required');
+			throw new NodeOperationError(this.context.getNode(), 'Execution ID is required');
 		}
 
 		return this.httpRequest({
